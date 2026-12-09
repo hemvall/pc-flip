@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { runScheduledWatch } from '@/lib/watch';
+import { syncConfiguredMailbox } from '@/lib/gmail-alerts';
 
 export const maxDuration = 60;
 
@@ -9,5 +10,6 @@ export async function GET(request: Request) {
   if (!secret || !timingSafeEqual(digest(request.headers.get('authorization') ?? ''), digest('Bearer ' + secret))) {
     return new Response(null, { status: 401 });
   }
-  return Response.json({ checked: await runScheduledWatch() });
+  const [checked, importedAlerts] = await Promise.all([runScheduledWatch(), syncConfiguredMailbox()]);
+  return Response.json({ checked, importedAlerts });
 }

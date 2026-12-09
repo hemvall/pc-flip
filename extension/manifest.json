@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "PC Flip — Capture",
+  "version": "0.1.0",
+  "description": "Copier une sélection et le lien de l’annonce vers PC Flip.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "clipboardWrite"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  }
+}
