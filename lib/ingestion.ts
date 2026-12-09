@@ -15,6 +15,7 @@ export function ingestListings(workspace: Workspace, entries: Candidate[], origi
     try { source = normalizeListing(entry.url); } catch { continue; }
     const existing = index.get(source.key);
     if (existing) {
+      if (origin === 'promotion' && existing.provider === 'dealabs' && entry.image && !existing.image) existing.image = entry.image;
       if (searchId && !existing.searchIds?.includes(searchId)) existing.searchIds = [...(existing.searchIds ?? []), searchId];
       const purchased = existing.negotiation?.stage === 'purchased' || workspace.parts.some(p => p.listingId === existing.id);
       if ((origin === 'provider' || origin === 'alert' || origin === 'promotion') && !purchased && entry.ask !== existing.ask

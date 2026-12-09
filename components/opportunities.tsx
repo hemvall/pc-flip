@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowUpRight, ExternalLink, Search, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Bookmark, ChevronDown, ExternalLink, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { aiEnabled } from '@/lib/ai';
 import { identifyHardware } from '@/lib/components-id';
 import { assess, categories, euro, moneyInput, today, type Listing, type Provider, type Workspace } from '@/lib/domain';
@@ -9,6 +9,7 @@ import { stageOf } from '@/lib/negotiation';
 import { latestPriceDrop, withMarketComparables } from '@/lib/pricing';
 import { adapters, providerNames, type Search as Filters } from '@/lib/providers';
 import { Form } from './form';
+import { PartVisual } from './part-visual';
 import { Button } from './ui/button';
 import { CategoryField, Empty, Field, Heading, longDate, Panel } from './view';
 import { sourceHealth } from './watch';
@@ -74,42 +75,55 @@ export function Opportunities({ workspace, query }: { workspace: Workspace; quer
       view === 'drops' ? latestPriceDrop(b.listing) - latestPriceDrop(a.listing) :
       (b.listing.published || b.listing.seenAt || '').localeCompare(a.listing.published || a.listing.seenAt || ''));
   return <>
-    <Heading title="Opportunités" description="Comparez le coût réel et le potentiel de revente avant de contacter le vendeur.">
-      <Button asChild variant="outline"><Link href="/bons-plans">Gérer la veille <ArrowUpRight size={14} /></Link></Button>
-    </Heading>
+    <Heading title="Opportunités" description=""><Button asChild variant="outline"><Link href="/bons-plans">Ouvrir la veille <ArrowUpRight size={14} /></Link></Button></Heading>
     {filter('import') === '1' && <ImportCards workspace={workspace} searchId={searchId} />}
-    <Panel title="Annonces enregistrées" description="Ce filtre s’applique aux annonces déjà collectées. Configurez la recherche chez les fournisseurs dans Bons plans.">
-      <form className="filters" action="/opportunites">
+    <section className="market-section opportunities-feed">
+      <form className="market-filters" action="/opportunites">
         {searchId && <input type="hidden" name="veille" value={searchId} />}
-        <label>Vue<select name="vue" defaultValue={view}>{Object.entries(views).map(([v, name]) => <option value={v} key={v}>{name}</option>)}</select></label>
-        <Field label="Rechercher" name="q" type="search" value={filter('q')} autoFocus={filter('recherche') === '1'} placeholder="Modèle, référence…" />
-        <label>Source<select name="source" defaultValue={provider ?? ''}><option value="">Toutes</option>{providers.map(p => <option value={p} key={p}>{providerNames[p]}</option>)}</select></label>
-        <label>Catégorie<select name="categorie" defaultValue={category ?? ''}><option value="">Toutes</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
-        <Field label="Ville" name="ville" value={filter('ville')} /><Field label="Prix max (€)" name="max" type="number" value={filter('max')} />
-        <Button type="submit" variant="outline"><Search size={15} /> Filtrer</Button>
-        <details className="wide" open={radiusRequested || undefined}><summary>Recherche par rayon</summary><div className="fields">
-          <Field label="Latitude du centre" name="lat" value={filter('lat')} placeholder="48.8566" />
-          <Field label="Longitude du centre" name="lon" value={filter('lon')} placeholder="2.3522" />
-          <Field label="Rayon (km)" name="km" type="number" value={filter('km')} />
-          <p>Les annonces renseignées avec des coordonnées apparaissent dans cette recherche.</p>
-        </div></details>
+        <div className="market-searchline">
+          <label className="market-search"><span className="sr-only">Rechercher</span><input name="q" type="search" defaultValue={filter('q')} autoFocus={filter('recherche') === '1'} placeholder="Rechercher un modèle…" /></label>
+          <label><span className="sr-only">Vue</span><select name="vue" defaultValue={view}>{Object.entries(views).map(([v, name]) => <option value={v} key={v}>{name}</option>)}</select></label>
+          <label><span className="sr-only">Source</span><select name="source" defaultValue={provider ?? ''}><option value="">Toutes les sources</option>{providers.map(p => <option value={p} key={p}>{providerNames[p]}</option>)}</select></label>
+          <Button type="submit" variant="outline"><Search size={16} /> Filtrer</Button>
+        </div>
+        <details className="market-disclosure filter-drawer" open={Boolean(category || filter('ville') || filter('max') || radiusRequested) || undefined}>
+          <summary><SlidersHorizontal size={15} /> Plus de filtres <ChevronDown size={14} /></summary>
+          <div className="fields">
+            <label>Catégorie<select name="categorie" defaultValue={category ?? ''}><option value="">Toutes</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
+            <Field label="Ville" name="ville" value={filter('ville')} />
+            <Field label="Prix max (€)" name="max" type="number" value={filter('max')} />
+            <Field label="Rayon (km)" name="km" type="number" value={filter('km')} />
+            <Field label="Latitude du centre" name="lat" value={filter('lat')} placeholder="48.8566" />
+            <Field label="Longitude du centre" name="lon" value={filter('lon')} placeholder="2.3522" />
+          </div>
+        </details>
       </form>
       {radiusRequested && !radius && <p className="error" role="alert">Renseignez le centre et un rayon valide.</p>}
-      {rows.length ? <div className="stack">{rows.map(({ listing: l, result }) => <article className="opportunity-card" key={l.id}>
-        <div className="stack"><Link className="text-link" href={'/opportunites/' + l.id}>{l.title} <ArrowUpRight size={14} /></Link>
-          <small>{[providerNames[l.provider], l.city, purchased.has(l.id) ? 'Achetée' : l.category].filter(Boolean).join(' · ')}</small>
-          {latestPriceDrop(l) > 0 && <small className="success">Baisse de {euro(latestPriceDrop(l))}</small>}
-        </div>
-        <div><strong>{euro(l.ask)}</strong><small>Prix vendeur</small></div>
-        <div><strong>{result.resaleMargin === null ? '—' : euro(result.resaleMargin)}</strong><small>Marge nette estimée · confiance {result.confidence}</small></div>
-        <div className="opportunity-actions">
-                    <Button asChild variant="outline"><Link href={(l.provider === 'dealabs' ? '/opportunites/' : '/negociations/') + l.id}>{l.provider === 'dealabs' ? 'Évaluer' : 'Négocier'}</Link></Button>
-          <Form action="disposition" id={l.id} compact label={l.disposition === 'saved' ? 'Retirer des favoris' : l.disposition === 'ignored' ? 'Réafficher' : 'Enregistrer'}>
-            <input type="hidden" name="value" value={l.disposition ? 'active' : 'saved'} />
-          </Form>
-        </div>
-      </article>)}</div> : <Empty title={workspace.listings.length ? 'Aucun résultat' : 'Aucune annonce enregistrée'} text={workspace.listings.length ? 'Ajustez les filtres de recherche.' : 'Configurez une veille ou importez une annonce.'} href={workspace.listings.length ? '/opportunites' : '/bons-plans'} label={workspace.listings.length ? 'Effacer les filtres' : 'Configurer la veille'} />}
-    </Panel>
+      <div className="market-results-head"><h2>Annonces</h2><small>{rows.length} {rows.length === 1 ? 'résultat' : 'résultats'}</small></div>
+      {rows.length ? <div className="market-results">{rows.map(({ listing: l, result }) => {
+        const drop = latestPriceDrop(l);
+        const bought = purchased.has(l.id);
+        const meta = [providerNames[l.provider], l.city || l.category, bought ? 'Achetée' : ''].filter(Boolean).join(' · ');
+        return <article className="market-result" key={l.id}>
+          <Link className="market-result-main" href={'/opportunites/' + l.id}>
+            <PartVisual category={l.category} image={l.image} />
+            <div className="market-result-label"><strong>{l.title}</strong><small>{meta}</small></div>
+          </Link>
+          <div className="market-result-figures">
+            <strong>{euro(l.ask)}</strong>
+            {drop > 0 ? <small className="market-price-note">−{euro(drop)}</small> :
+              result.resaleMargin !== null && <small className="market-price-note">{euro(result.resaleMargin)} de marge est.</small>}
+          </div>
+          <div className="market-result-actions">
+            {!bought && l.provider !== 'dealabs' && <Button asChild variant="outline"><Link href={'/negociations/' + l.id}>Négocier</Link></Button>}
+            <Form action="disposition" id={l.id} compact iconOnly icon={<Bookmark size={17} fill={l.disposition === 'saved' ? 'currentColor' : 'none'} />} label={l.disposition === 'saved' ? 'Retirer des favoris' : l.disposition === 'ignored' ? 'Réafficher' : 'Enregistrer'}>
+              <input type="hidden" name="value" value={l.disposition ? 'active' : 'saved'} />
+            </Form>
+
+          </div>
+        </article>;
+      })}</div> : <Empty title={workspace.listings.length ? 'Aucun résultat' : 'Aucune annonce'} text={workspace.listings.length ? 'Ajustez les filtres.' : 'La veille et les imports alimentent cette liste.'} href={workspace.listings.length ? '/opportunites' : '/bons-plans'} label={workspace.listings.length ? 'Effacer les filtres' : 'Configurer la veille'} />}
+    </section>
   </>;
 }
 

@@ -1,4 +1,24 @@
 import { test, expect, type Page } from '@playwright/test';
+import { Client } from 'pg';
+
+async function seedPromotion(email: string) {
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    const at = new Date().toISOString();
+    const listings = [
+      ['cooler', 'Ventirad Sama X20 Compact', 'Refroidissement', 1090, 'ventirad-sama-x20-compact-2-caloducs-90mm-pwm-vendeur-tiers-3481837', 'WSak0/3481837_1/re/150x150/qt/55/3481837_1.jpg'],
+      ['psu', 'Alimentation Asus TUF Gaming 750W', 'Alimentation', 7490, 'asus-tuf-gaming-750w-gold-evo-bloc-dalimentation-pc-3481722', 'Jsab8/3481722_1/re/150x150/qt/55/3481722_1.jpg'],
+    ].map(([id, title, category, ask, slug, image]) => ({
+      id, title, category, ask, provider: 'dealabs', source: 'promotion', city: '', description: '',
+      url: 'https://www.dealabs.com/bons-plans/' + slug, image: 'https://static-pepper.dealabs.com/threads/raw/' + image,
+      published: at, seenAt: at, quotes: [], budget: null, messages: [],
+    }));
+    await db.query('INSERT INTO pc_flip.workspaces (user_id, data) SELECT id, $2::jsonb FROM pc_flip.users WHERE email = $1 ON CONFLICT DO NOTHING', [
+      email, JSON.stringify({ listings, parts: [], builds: [], radar: { checked: at } }),
+    ]);
+  } finally { await db.end(); }
+}
 
 async function signup(page: Page, email: string) {
   await page.goto('/connexion?inscription=1');
@@ -82,14 +102,28 @@ test('import, compare, draft, purchase, assemble, sell and isolate workspace', a
 });
 
 test('save and edit a manual marketplace search with an explicit provider link', async ({ page }) => {
-  await signup(page, 'watch-' + Date.now() + '@example.test');
-  await page.getByRole('link', { name: 'Bons plans', exact: true }).click();
+  const email = 'watch-' + Date.now() + '@example.test';
+  await signup(page, email);
+  await seedPromotion(email);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/bons-plans');
   await expect(page.getByRole('heading', { name: 'Radar d’achat' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pièces à surveiller' })).toBeVisible();
   const report = await page.request.get('/api/exports/opportunites');
   expect(report.ok()).toBe(true);
   expect(report.headers()['content-type']).toContain('text/csv');
-  await page.screenshot({ path: test.info().outputPath('radar.png'), fullPage: false, animations: 'disabled' });
+  await expect(page.getByRole('link', { name: /Ventirad Sama X20/ })).toBeVisible();
+  await expect(page.locator('.market-offer img').first()).toHaveAttribute('src', /static-pepper\.dealabs\.com/);
+  await page.waitForFunction(() => Array.from(document.querySelectorAll<HTMLImageElement>('.market-offer img')).every(img => img.complete), { timeout: 5000 }).catch(() => undefined);
+  await page.screenshot({ path: test.info().outputPath('radar-clean.png'), fullPage: false, animations: 'disabled' });
+  await page.getByRole('link', { name: 'Opportunités', exact: true }).click();
+  await expect(page.getByRole('link', { name: /Ventirad Sama X20/ })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('opportunites-clean.png'), fullPage: false, animations: 'disabled' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: test.info().outputPath('opportunites-clean-mobile.png'), fullPage: false, animations: 'disabled' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/bons-plans');
+  await page.getByText('Ajouter une recherche', { exact: true }).click();
   await page.getByLabel('Composant recherché').fill('RTX 3060 12 Go');
   await page.getByLabel('Budget livraison comprise (€)').fill('150');
   await page.getByRole('button', { name: 'Suivre cette recherche' }).click();

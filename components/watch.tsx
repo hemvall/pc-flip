@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Plus, Settings2 } from 'lucide-react';
 import { connectedFor, type Watch } from '@/lib/watch';
 import { gmailConfigured } from '@/lib/gmail-alerts';
 import { sourceSearchLink, watchProviders } from '@/lib/marketplace-connectors';
@@ -44,24 +44,26 @@ export function Watchboard({ workspace, email }: { workspace: Workspace; email: 
     .filter(({ item, drop, result }) => drop >= Math.max(1000, Math.round(item.ask * .05)) || (result.score ?? 0) >= 55 && (result.resaleMargin ?? 0) >= 1500)
     .sort((a, b) => b.drop - a.drop || (b.result.score ?? 0) - (a.result.score ?? 0)).slice(0, 5);
   return <>
-    <Heading title="Bons plans" description="Enregistrez une recherche. Les sources connectées alimentent directement vos opportunités." />
+    <Heading title="Bons plans" description="Promotions et pièces à surveiller." />
     {reminders > 0 && <Panel title={reminders + ' relance(s) à faire'}><Link className="text-link" href="/negociations?statut=relance">Voir les relances <ArrowUpRight size={14} /></Link></Panel>}
     {useful.length > 0 && <Panel title="À examiner">{useful.map(({ item, drop, result }) => <div className="mini-row" key={item.id}>
       <Link className="text-link" href={'/opportunites/' + item.id}>{item.title} <ArrowUpRight size={14} /></Link>
       <strong>{drop > 0 ? 'Baisse de ' + euro(drop) : 'Marge estimée ' + euro(result.resaleMargin ?? 0)}</strong>
     </div>)}</Panel>}
     <RadarPanel workspace={workspace} />
-    <Panel title="Sources">
+    <details className="market-settings market-disclosure">
+      <summary><Settings2 size={17} /> Sources <ChevronDown size={15} /></summary>
       {watchProviders.map(provider => <div key={provider} className="mini-row"><strong>{providerNames[provider]}</strong><span>{sourceHealth(workspace, provider)}</span></div>)}
       <div className="link-row"><Link className="text-link" href="/parametres">Configurer les sources</Link><Link className="text-link" href="/opportunites?import=1">Importer une alerte ou une sélection</Link></div>
       <div className="link-row">
         {watches.some(w => connectedFor(w.provider ?? 'ebay')) && <Form action="refreshWatches" label="Actualiser les recherches" compact />}
         {gmailConfigured(email) && <Form action="mailSync" label="Importer les alertes Gmail" compact />}
       </div>
-    </Panel>
-    <Panel title="Ajouter une recherche">
+    </details>
+    <details className="market-settings market-disclosure">
+      <summary><Plus size={17} /> Ajouter une recherche <ChevronDown size={15} /></summary>
       <Form action="saveWatch" label="Suivre cette recherche"><SearchFields /></Form>
-    </Panel>
+    </details>
     {watches.map(watch => {
       const provider = watch.provider ?? 'ebay';
       const imported = workspace.listings.filter(item => item.searchIds?.includes(watch.id));
