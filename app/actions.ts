@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { analyzeListing, analyzeNegotiation, extractListings } from '@/lib/ai';
 import { accessCode, signInWithCode, makePassword, requireUser, signupEnabled, startSession, stopSession, verifyPassword } from '@/lib/auth';
+import { builderDraftSchema, catalog, stockForBuilder } from '@/lib/builder';
 import { database } from '@/lib/db';
 import { assess, categories, euro, today, type Listing } from '@/lib/domain';
 import { normalizeListing, webUrl } from '@/lib/providers';
@@ -93,6 +94,7 @@ export async function mutate(_: State, form: FormData): Promise<State> {
   const action = field('action');
   const id = field('id');
   const now = new Date().toISOString();
+  let createdBuildId: string | undefined;
   try {
     if (action === 'refreshRadar') {
       const result = await refreshRadar(user.id);
@@ -321,7 +323,21 @@ export async function mutate(_: State, form: FormData): Promise<State> {
           break;
         }
         case 'build': {
-          data.builds.unshift({ id: randomUUID(), name: required('name'), expenses: money('expenses'), estimate: money('estimate') });
+          createdBuildId = randomUUID();
+          data.builds.unshift({ id: createdBuildId, name: required('name'), expenses: 0, estimate: 0 });
+          break;
+        }
+        case 'builderDraft': {
+          if (!build || build.sale) throw new InputError('Configuration indisponible.');
+          const draft = builderDraftSchema.parse(parseDraft(optional('draft', 4000)));
+          const parts = new Map([...catalog, ...stockForBuilder(data.parts, build.id)].map(item => [item.id, item.category]));
+          if (draft.custom) parts.set('my-gpu', 'GPU');
+          const selected = draft.ids.map(key => parts.get(key));
+          if (selected.some(category => !category) || new Set(selected).size !== selected.length ||
+            Object.keys(draft.prices ?? {}).some(key => !draft.ids.includes(key))) {
+            throw new InputError('Un composant n’est plus disponible. Rechargez la configuration.');
+          }
+          build.builder = draft;
           break;
         }
         case 'editBuild': {
@@ -359,7 +375,13 @@ export async function mutate(_: State, form: FormData): Promise<State> {
     return failure(error);
   }
   revalidatePath('/', 'layout');
+  if (createdBuildId) redirect('/configurations/' + createdBuildId);
   return { ok: 'Enregistré.' };
+}
+
+function parseDraft(text: string): unknown {
+  try { return JSON.parse(text); }
+  catch { throw new InputError('Le brouillon est invalide.'); }
 }
 
 function draftMessage(listing: Listing, approach?: string) {
