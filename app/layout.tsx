@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import '@fontsource-variable/inter';
 import './globals.css';
+import './builder.css';
 
 export const metadata: Metadata = { title: 'PC Flip', description: 'Gérez vos opportunités, composants et reventes de PC.' };
 
