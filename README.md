@@ -1,3 +1,43 @@
 # PC Flip
 
-A workspace for second-hand PC resellers.
+PC Flip is a French-language workspace for tracking second-hand listings, negotiating purchases, assembling PCs and calculating resale profit.
+
+## Local setup
+
+Requires Node.js 22+ and PostgreSQL 17+ (Docker Compose is optional). For Supabase, use a session pooler URL with TLS and an application-specific database role.
+
+```sh
+npm ci
+cp .env.example .env.local
+docker compose up -d db
+npm run db:migrate
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000), create an account, and import a listing. The initial workspace is empty.
+
+| Environment variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Required PostgreSQL connection URL. Use TLS configuration appropriate to your database in production. |
+| `ALLOW_SIGNUP` | Set to `true` for account creation. Defaults to closed registration. |
+| `GROQ_API_KEY` | Optional Groq server credential. |
+| `GROQ_MODEL` | Optional Groq model with local tool calling. Defaults to openai/gpt-oss-20b. |
+| `MIGRATION_DATABASE_URL` | Optional owner connection for applying migrations to a database with a limited runtime role. |
+
+## Validation
+
+```sh
+npm run lint
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Run browser tests against a dedicated test database with migrations applied. The test persists uniquely named records. Start with `PCFLIP_RUNNING=true` only when an existing server on port 3000 has registration enabled.
+
+## Deployment
+
+Provision PostgreSQL and a Node.js host with HTTPS. Configure the environment, run `npm ci`, apply migrations through one release process, run `npm run build` and serve with `npm run start`. Use a separate migration role if your hosting setup supports it. Manage backups, connection limits and rate limits at the hosting layer. Enable registration during enrollment only for a private workspace. Production sessions require HTTPS. The insecure cookie switch exists for localhost browser tests only.
+
+Read [architecture and integration decisions](docs/architecture.md).
