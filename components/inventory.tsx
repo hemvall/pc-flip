@@ -48,7 +48,10 @@ export function Inventory({ workspace }: { workspace: Workspace }) {
 export function Builds({ workspace }: { workspace: Workspace }) {
   const { builds } = ledger(workspace);
   return <>
-    <Heading title="Configurations" description="Assemblez vos PC et calculez le bénéfice de chaque vente." />
+    <Heading title="Configurations" description="Prévisualisez vos montages et suivez vos ventes." />
+    <Link href="/configurations/atelier" className="builder-entry">
+      <Cpu size={24} /><span><strong>Atelier PC 3D</strong><small>Choisir les pièces, explorer le montage et estimer sa valeur.</small></span><ArrowUpRight size={19} />
+    </Link>
     <details className="panel"><summary>Créer une configuration</summary><Form action="build" label="Enregistrer la configuration">
       <BuildFields />
     </Form></details>

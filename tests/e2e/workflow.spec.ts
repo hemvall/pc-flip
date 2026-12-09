@@ -134,3 +134,27 @@ test('save and edit a manual marketplace search with an explicit provider link',
   await expect(page.getByText(/145,00\s*€ max/)).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('sources.png'), fullPage: true, animations: 'disabled' });
 });
+
+test('preview a custom GPU, inspect its fit and restore the draft', async ({ page }) => {
+  await signup(page, 'atelier-' + Date.now() + '@example.test');
+  await page.goto('/configurations');
+  await page.getByRole('link', { name: /Atelier PC 3D/ }).click();
+  await expect(page.getByRole('heading', { name: 'Atelier PC' })).toBeVisible();
+  await expect(page.locator('.builder-canvas canvas')).toBeVisible();
+  await page.getByRole('button', { name: 'Dessus', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Dessus', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Éclaté', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Éclaté', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Saisir ma carte graphique' }).click();
+  await page.getByLabel('Modèle', { exact: true }).fill('GPU atelier sur mesure');
+  await page.getByLabel('Longueur (mm)').fill('390');
+  await page.getByLabel('Puissance (W)').fill('200');
+  await page.getByLabel('Coût (€)').fill('180');
+  await page.getByLabel('Valeur (€)').fill('220');
+  await page.getByRole('button', { name: 'Monter la carte' }).click();
+  await expect(page.getByText('Longueur de la carte graphique', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Choisir un composant')).toHaveValue('my-gpu');
+  await expect(page.locator('.builder-canvas canvas')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('atelier-pc.png'), fullPage: true });
+});

@@ -6,6 +6,8 @@ import { Overview } from '@/components/view';
 import { Deal, Opportunities, Settings } from '@/components/opportunities';
 import { Inbox } from '@/components/negotiations';
 import { withMarketComparables } from '@/lib/pricing';
+import { PcBuilder } from '@/components/builder';
+import { stockForBuilder } from '@/lib/builder';
 import { Builds, BuildDetail, Inventory } from '@/components/inventory';
 
 export default async function WorkspacePage({ params, searchParams }: { params: Promise<{ section: string; detail?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -25,6 +27,7 @@ export default async function WorkspacePage({ params, searchParams }: { params: 
     if (!id || listing) return <Inbox workspace={workspace} listing={listing} query={await searchParams} />;
   }
   if (section === 'inventaire' && !id) return <Inventory workspace={workspace} />;
+  if (section === 'configurations' && id === 'atelier') return <PcBuilder stock={stockForBuilder(workspace.parts)} draftKey={'pcflip-builder:' + user.id} />;
   if (section === 'configurations' && !id) return <Builds workspace={workspace} />;
   if (section === 'configurations' && id && workspace.builds.some(b => b.id === id)) return <BuildDetail workspace={workspace} id={id} />;
   if (section === 'analyses' && !id) return <Overview workspace={workspace} analytics />;
