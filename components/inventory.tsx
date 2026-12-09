@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight, Box, Cpu } from 'lucide-react';
 import { compatibility, euro, ledger, moneyInput, today, type Workspace } from '@/lib/domain';
+import { installedDraft, stockForBuilder } from '@/lib/builder';
+import { PcBuilder } from './builder';
 import { Form } from './form';
 import { CategoryField, Empty, Field, Heading, longDate, Panel } from './view';
 
@@ -49,16 +51,13 @@ export function Builds({ workspace }: { workspace: Workspace }) {
   const { builds } = ledger(workspace);
   return <>
     <Heading title="Configurations" description="Prévisualisez vos montages et suivez vos ventes." />
-    <Link href="/configurations/atelier" className="builder-entry">
-      <Cpu size={24} /><span><strong>Atelier PC 3D</strong><small>Choisir les pièces, explorer le montage et estimer sa valeur.</small></span><ArrowUpRight size={19} />
-    </Link>
-    <details className="panel"><summary>Créer une configuration</summary><Form action="build" label="Enregistrer la configuration">
-      <BuildFields />
+    <details className="panel"><summary>Créer une configuration</summary><Form action="build" label="Ouvrir l’atelier">
+      <Field label="Nom du PC" name="name" required />
     </Form></details>
     <Panel title="Vos configurations">
       {builds.length ? <div className="table-scroll"><table><thead><tr><th>PC</th><th>Statut</th><th>Coût total</th><th>Bénéfice</th></tr></thead><tbody>
         {builds.map(b => <tr key={b.id}><td><Link href={'/configurations/' + b.id}><Cpu size={15} />{b.name}</Link></td><td>{b.sale ? 'Vendu' : 'En montage'} · {b.parts.length} composant(s)</td><td>{euro(b.cost)}</td><td>{euro(b.profit)} <small>{b.sale ? 'Réalisé' : 'Estimé'}</small></td></tr>)}
-      </tbody></table></div> : <Empty title="Aucune configuration" text="Créez un PC, puis ajoutez des composants de votre inventaire." />}
+      </tbody></table></div> : <Empty title="Aucune configuration" text="Créez un PC pour ouvrir son atelier." />}
     </Panel>
   </>;
 }
@@ -78,6 +77,8 @@ export function BuildDetail({ workspace, id }: { workspace: Workspace; id: strin
   return <>
     <Link href="/configurations" className="text-link back"><ArrowLeft size={15} /> Configurations</Link>
     <Heading title={build.name} description={build.sale ? 'Vendu le ' + longDate(build.sale.date) : 'Montage en cours'} />
+    <PcBuilder key={build.id} buildId={build.id} stock={stockForBuilder(workspace.parts, build.id)}
+      initialDraft={build.builder ?? installedDraft(build.parts, build.expenses)} readOnly={Boolean(build.sale)} />
     <div className="stats">
       {[['Coût total', build.cost], ['Dépenses additionnelles', build.expenses], [build.sale ? 'Prix de vente' : 'Revente estimée', build.sale?.revenue ?? build.estimate], [build.sale ? 'Bénéfice réalisé' : 'Bénéfice estimé', build.profit]].map(([label, amount]) => <article className="stat" key={label}><span>{label}</span><strong>{euro(Number(amount))}</strong></article>)}
     </div>

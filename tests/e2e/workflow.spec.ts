@@ -75,12 +75,14 @@ test('import, compare, draft, purchase, assemble, sell and isolate workspace', a
   await page.goto('/configurations');
   await page.getByText('Créer une configuration', { exact: true }).click();
   await page.getByLabel('Nom du PC').fill('Tour de test');
+  await page.getByRole('button', { name: 'Ouvrir l’atelier' }).click();
+  await expect(page.getByRole('heading', { name: 'Tour de test' })).toBeVisible();
+  await page.getByText('Modifier la configuration', { exact: true }).click();
   await page.getByLabel('Dépenses additionnelles (€)').fill('20');
   await page.getByLabel('Revente estimée (€)').fill('220');
-  await page.getByRole('button', { name: 'Enregistrer la configuration' }).click();
-  await page.getByRole('link', { name: 'Tour de test' }).click();
+  await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
   await page.getByRole('button', { name: 'Ajouter à la configuration' }).click();
-  await expect(page.getByRole('button', { name: 'Retirer' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retirer', exact: true })).toBeVisible();
   await page.getByLabel('Prix de vente (€)').fill('250');
   await page.getByLabel('Frais de vente (€)').fill('5');
   await page.getByRole('button', { name: 'Enregistrer la vente' }).click();
@@ -135,11 +137,28 @@ test('save and edit a manual marketplace search with an explicit provider link',
   await page.screenshot({ path: test.info().outputPath('sources.png'), fullPage: true, animations: 'disabled' });
 });
 
-test('preview a custom GPU, inspect its fit and restore the draft', async ({ page }) => {
+test('start each PC empty and save its workshop independently', async ({ page }) => {
   await signup(page, 'atelier-' + Date.now() + '@example.test');
-  await page.goto('/configurations');
-  await page.getByRole('link', { name: /Atelier PC 3D/ }).click();
-  await expect(page.getByRole('heading', { name: 'Atelier PC' })).toBeVisible();
+  async function createPc(name: string) {
+    await page.goto('/configurations');
+    await page.getByText('Créer une configuration', { exact: true }).click();
+    await page.getByLabel('Nom du PC').fill(name);
+    await page.getByRole('button', { name: 'Ouvrir l’atelier' }).click();
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.getByText('Montage vide', { exact: true })).toBeVisible();
+  }
+  await createPc('Première tour');
+  const firstUrl = page.url();
+  await page.getByRole('button', { name: /Boîtier Ajouter/ }).first().click();
+  await page.getByLabel('Rechercher un composant').fill('airflow');
+  await page.getByLabel('Choisir un composant').selectOption('air');
+  await page.getByRole('button', { name: /Carte graphique Ajouter/ }).click();
+  await page.getByLabel('Rechercher un composant').fill('MSI 4060 Ventus');
+  await page.getByLabel('Choisir un composant').selectOption({ label: 'MSI VENTUS 2X BLACK OC · GeForce RTX 4060' });
+  await expect(page.getByText('Valeur connue · partielle')).toBeVisible();
+  await page.getByLabel('Coût de la pièce (€)').fill('140');
+  await page.getByLabel('Valeur de la pièce (€)').fill('170');
+  await expect(page.getByText('Valeur connue · partielle')).toHaveCount(0);
   await expect(page.locator('.builder-canvas canvas')).toBeVisible();
   await page.getByRole('button', { name: 'Dessus', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Dessus', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -153,7 +172,11 @@ test('preview a custom GPU, inspect its fit and restore the draft', async ({ pag
   await page.getByLabel('Valeur (€)').fill('220');
   await page.getByRole('button', { name: 'Monter la carte' }).click();
   await expect(page.getByText('Longueur de la carte graphique', { exact: true })).toBeVisible();
-  await page.reload();
+  await page.getByRole('button', { name: 'Enregistrer le montage' }).click();
+  await expect(page.getByRole('status')).toContainText('Enregistré.');
+  await createPc('Seconde tour');
+  await expect(page.getByLabel('Choisir un composant')).toHaveValue('');
+  await page.goto(firstUrl);
   await expect(page.getByLabel('Choisir un composant')).toHaveValue('my-gpu');
   await expect(page.locator('.builder-canvas canvas')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('atelier-pc.png'), fullPage: true });

@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import referenceRows from './builder-reference.json';
 import { compatibility, sum, type Part, type Specs } from './domain';
 
 export const slots = ['Boîtier', 'GPU', 'CPU', 'Carte mère', 'RAM', 'Stockage', 'Alimentation', 'Refroidissement'] as const;
@@ -7,6 +9,7 @@ export type BuilderPart = Pick<Part, 'id' | 'title' | 'cost' | 'value' | 'specs'
   fans?: number;
   tone?: string;
   stock?: boolean;
+  unpriced?: boolean;
 };
 
 const emptySpecs: Specs = { socket: '', ram: '', format: '', length: 0, watts: 0, height: 0 };
@@ -15,7 +18,7 @@ function part(id: string, category: Slot, title: string, cost: number, value: nu
   return { id, category, title, cost: cost * 100, value: value * 100, specs: { ...emptySpecs, ...specs }, fans, tone };
 }
 
-export const catalog = [
+const starterCatalog = [
   part('air', 'Boîtier', 'Tour Airflow', 45, 55, { format: 'ATX,mATX', length: 360, height: 170 }, 3, '#202532'),
   part('compact', 'Boîtier', 'Tour compacte', 35, 45, { format: 'mATX', length: 270, height: 150 }, 2, '#353e50'),
   part('snow', 'Boîtier', 'Tour Airflow blanche', 55, 65, { format: 'ATX,mATX', length: 360, height: 170 }, 3, '#aab4ca'),
@@ -38,11 +41,35 @@ export const catalog = [
   part('low', 'Refroidissement', 'Ventirad compact 75 mm', 15, 20, { height: 75, socket: 'AM4,AM5' }),
 ];
 
-export const starterIds = ['air', '3060', '5600', 'b550', 'ddr4', 'ssd1', '650w', 'tower'];
+const sourceSlots: Slot[] = ['GPU', 'CPU', 'Carte mère', 'RAM', 'Stockage', 'Alimentation', 'Boîtier', 'Refroidissement'];
+const referenceCatalog = (referenceRows as [string, string, Partial<Specs>][][]).flatMap((rows, index) =>
+  rows.map(([id, title, specs]) => ({ ...part(id, sourceSlots[index], title, 0, 0, specs), unpriced: true })),
+);
+export const catalog = [...starterCatalog, ...referenceCatalog];
+const priceInput = z.string().regex(/^\d{0,6}(\.\d{0,2})?$/);
 
-export function stockForBuilder(parts: Part[]): BuilderPart[] {
-  return parts.flatMap(({ id, title, cost, value, specs, category, buildId, status }) => {
-    if (category === 'PC complet' || buildId || status !== 'stock') return [];
+export const builderDraftSchema = z.object({
+  ids: z.array(z.string().min(1).max(100)).max(slots.length),
+  fees: priceInput,
+  prices: z.record(z.string().max(100), z.object({ cost: priceInput, value: priceInput })).optional(),
+  custom: z.object({
+    title: z.string().trim().min(1).max(100),
+    length: z.number().int().min(0).max(600),
+    watts: z.number().int().min(0).max(1200),
+    cost: z.number().int().min(0).max(9999900),
+    value: z.number().int().min(0).max(9999900),
+    fans: z.number().int().min(1).max(3),
+  }).nullable(),
+});
+export type BuilderDraft = z.infer<typeof builderDraftSchema>;
+
+export function installedDraft(parts: Part[], expenses: number): BuilderDraft {
+  return { ids: slots.flatMap(slot => parts.find(part => part.category === slot)?.id ?? []), fees: (expenses / 100).toFixed(2), custom: null };
+}
+
+export function stockForBuilder(parts: Part[], buildId: string): BuilderPart[] {
+  return parts.flatMap(({ id, title, cost, value, specs, category, buildId: assigned, status }) => {
+    if (category === 'PC complet' || (assigned ? assigned !== buildId : status !== 'stock')) return [];
     return [{ id, title, cost, value, specs, category, stock: true }];
   });
 }
@@ -62,6 +89,6 @@ export function recommend(slot: Slot, choices: BuilderPart[], installed: Builder
   return choices.filter(part => part.category === slot)
     .map(part => ({ part, checks: preview([...remaining, part], 0) }))
     .sort((a, b) => a.checks.issues.length - b.checks.issues.length ||
-      a.checks.unknown.length - b.checks.unknown.length || a.part.cost - b.part.cost)
+      a.checks.unknown.length - b.checks.unknown.length || Number(!!a.part.unpriced) - Number(!!b.part.unpriced) || a.part.cost - b.part.cost)
     .map(candidate => candidate.part);
 }

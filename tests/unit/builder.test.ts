@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { catalog, preview, recommend, starterIds } from '../../lib/builder';
+import { catalog, installedDraft, preview, recommend } from '../../lib/builder';
 
-const example = catalog.filter(part => starterIds.includes(part.id));
+const exampleIds = ['air', '3060', '5600', 'b550', 'ddr4', 'ssd1', '650w', 'tower'];
+const example = catalog.filter(part => exampleIds.includes(part.id));
 
 describe('builder preview', () => {
+  it('ships a deduplicated reference catalog across the eight slots without assigning market prices', () => {
+    const references = catalog.filter(part => part.unpriced);
+    expect(references).toHaveLength(455);
+    expect(new Set(references.map(part => part.id)).size).toBe(references.length);
+    expect(new Set(references.map(part => part.category)).size).toBe(8);
+    expect(references.every(part => part.cost === 0 && part.value === 0)).toBe(true);
+  });
+  it('starts new PCs without preselected components', () => {
+    expect(installedDraft([], 0)).toEqual({ ids: [], fees: '0.00', custom: null });
+  });
   it('deducts costs and fees and reports omitted parts', () => {
     const parts = example.filter(part => part.category !== 'GPU');
     const result = preview(parts, 1000);

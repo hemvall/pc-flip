@@ -1,3 +1,4 @@
+import type { BuilderDraft } from './builder';
 import type { Radar } from './radar';
 import type { Watch } from './watch';
 import type { Negotiation } from './negotiation';
@@ -25,7 +26,7 @@ export type Part = {
   warranty: string; status: 'stock' | 'testing' | 'repair'; specs: Specs;
 };
 export type Build = {
-  id: string; name: string; expenses: number; estimate: number;
+  id: string; name: string; expenses: number; estimate: number; builder?: BuilderDraft;
   sale?: { revenue: number; fees: number; date: string };
 };
 export type Workspace = { radar?: Radar; watches?: Watch[]; mailbox?: { attempted?: string; checked?: string; error?: boolean; seen: string[] }; listings: Listing[]; parts: Part[]; builds: Build[] };
