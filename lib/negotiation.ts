@@ -34,8 +34,14 @@ export function addDays(at: string, days: number) {
 }
 
 export function euroAmounts(text: string) {
-  return [...text.matchAll(/(?<![\d.,])(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,8})(?:[.,](\d{1,2}))?\s*(?:€|euros?\b|eur\b)/gi)]
-    .map(match => Number(match[1].replace(/\s/g, '')) * 100 + Number((match[2] ?? '').padEnd(2, '0')));
+  return [...text.matchAll(/(?<![\d.,])(\d{1,3}(?:[ .\u00a0\u202f]\d{3})+|\d{1,8})(?:[.,](\d{1,2}))?\s*(?:€|euros?\b|eur\b)/gi)]
+    .map(match => Number(match[1].replace(/[\s.]/g, '')) * 100 + Number((match[2] ?? '').padEnd(2, '0')));
+}
+
+export function allowsDraft(text: string, ceiling: number | null) {
+  const prices = euroAmounts(text);
+  if (!prices.length) return !/(?:€|\beuros?\b|\beur\b)/i.test(text);
+  return ceiling !== null && prices.every(price => price <= ceiling);
 }
 
 export function replyPlan(listing: Listing, target: number, ceiling: number | null) {

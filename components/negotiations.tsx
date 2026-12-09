@@ -34,7 +34,7 @@ function Thread({ listing, bought }: { listing: Listing; bought: boolean }) {
         {listing.negotiation?.agreed !== undefined && <div className="mini-row"><span>Prix convenu</span><strong>{euro(listing.negotiation.agreed)}</strong></div>}
       </div>
       {enabled && stage !== 'agreement' && <p className="analysis-note">{plan.reason}{plan.amount !== null && ' Proposition : ' + euro(plan.amount) + '.'}</p>}
-      {listing.negotiation?.summary && <p className="preserve">{listing.negotiation.summary}</p>}
+      {listing.negotiation?.summary && <p className="preserve"><strong>Résumé IA : </strong>{listing.negotiation.summary}</p>}
       {listing.next && enabled && <p className="muted">{listing.next}</p>}
       {listing.flags?.length ? <ul className="flags">{listing.flags.map((flag, i) => <li key={i}>{flag}</li>)}</ul> : null}
       {enabled && stage !== 'agreement' && <div className="link-row"><Form action="draft" id={listing.id} compact label="Préparer un brouillon" />{aiEnabled() && <Form action="aiDraft" id={listing.id} compact label="Proposer avec l’IA" />}</div>}
@@ -67,7 +67,7 @@ function Thread({ listing, bought }: { listing: Listing; bought: boolean }) {
         <small> · {longDate(message.at)}</small>
         {message.kind === 'draft' && enabled ? <>
           <Form action="message" id={listing.id} label="Enregistrer la version modifiée" compact><input type="hidden" name="kind" value="draft" /><textarea aria-label="Modifier le brouillon" name="text" defaultValue={message.text} rows={4} required /></Form>
-          <CopyDraft text={message.text} />
+          <CopyDraft text={message.text} ceiling={assessment.ceiling} />
         </> : <p className="preserve">{message.text}</p>}
       </article>)}</div>
     </Panel>

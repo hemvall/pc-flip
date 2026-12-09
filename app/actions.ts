@@ -17,7 +17,7 @@ import { watchProviders, filterCandidates } from '@/lib/marketplace-connectors';
 import { confirmExtractedPrices, ingestListings } from '@/lib/ingestion';
 import { gmailConfigured, syncMailbox } from '@/lib/gmail-alerts';
 import { withMarketComparables } from '@/lib/pricing';
-import { addDays, draftOpening, euroAmounts, isClosed, replyPlan, stageOf, stages, transition } from '@/lib/negotiation';
+import { addDays, allowsDraft, draftOpening, isClosed, replyPlan, stageOf, stages, transition } from '@/lib/negotiation';
 
 export type State = { error?: string; ok?: string };
 class InputError extends Error {}
@@ -262,7 +262,7 @@ export async function mutate(_: State, form: FormData): Promise<State> {
               const kind = z.enum(['seller', 'draft', 'recorded']).parse(field('kind'));
               const text = required('text', 4000);
               const ceiling = assess(view).ceiling;
-              if (kind === 'draft' && euroAmounts(text).some(price => ceiling === null || price > ceiling)) {
+              if (kind === 'draft' && !allowsDraft(text, ceiling)) {
                 throw new InputError('Le montant du brouillon doit respecter le plafond d’achat.');
               }
               listing.messages.push({ kind, text, at: now });

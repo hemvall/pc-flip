@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assess, emptyWorkspace, type Listing } from '../../lib/domain';
 import { confirmExtractedPrices, ingestListings } from '../../lib/ingestion';
-import { availableStages, draftOpening, euroAmounts, replyPlan, transition } from '../../lib/negotiation';
+import { allowsDraft, availableStages, draftOpening, euroAmounts, replyPlan, transition } from '../../lib/negotiation';
 import { withMarketComparables } from '../../lib/pricing';
 import { identifyHardware } from '../../lib/components-id';
 import { filterCandidates, fetchProvider, searchAuthorized } from '../../lib/marketplace-connectors';
@@ -96,6 +96,9 @@ describe('valuation and negotiation', () => {
     expect(replyPlan(l, 12500, null).amount).toBeNull();
     expect(draftOpening(l, false)).toContain('test en charge');
     expect(euroAmounts('je propose 1 200,50 €')).toEqual([120050]);
+    expect(allowsDraft('je propose 1.200,50 €', 14000)).toBe(false);
+    expect(allowsDraft('je propose 140 €', 14000)).toBe(true);
+    expect(allowsDraft('je propose cent cinquante euros', 14000)).toBe(false);
   });
 
   it('schedules follow-ups and requires explicit state transitions', () => {

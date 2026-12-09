@@ -2,6 +2,7 @@
 import { useActionState, useState, type ReactNode } from 'react';
 import { Check, Copy, LoaderCircle } from 'lucide-react';
 import { authenticate, mutate, type State } from '@/app/actions';
+import { allowsDraft } from '@/lib/negotiation';
 import { Button } from './ui/button';
 
 export function Form({ action, id, label, children, compact, mode }: { action?: string; id?: string; label: string; children?: ReactNode; compact?: boolean; mode?: 'signup' | 'login' | 'code' }) {
@@ -19,12 +20,13 @@ export function Form({ action, id, label, children, compact, mode }: { action?: 
   </form>;
 }
 
-export function CopyDraft({ text }: { text: string }) {
+export function CopyDraft({ text, ceiling }: { text: string; ceiling: number | null }) {
   const [status, set] = useState('');
   return <div className="copy-draft">
     <Button type="button" variant="outline" onClick={async event => {
       const field = event.currentTarget.closest('article')?.querySelector('textarea');
       const value = field?.value ?? text;
+      if (!allowsDraft(value, ceiling)) { set('Le montant du brouillon doit respecter le plafond d’achat.'); return; }
       try { await navigator.clipboard.writeText(value); set('Copié'); }
       catch { field?.select(); set('Sélectionnez puis copiez le texte.'); }
     }}>{status === 'Copié' ? <Check size={15} /> : <Copy size={15} />} Copier</Button>
