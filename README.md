@@ -41,3 +41,5 @@ Run browser tests against a dedicated test database with migrations applied. The
 Provision PostgreSQL and a Node.js host with HTTPS. Configure the environment, run `npm ci`, apply migrations through one release process, run `npm run build` and serve with `npm run start`. Use a separate migration role if your hosting setup supports it. Manage backups, connection limits and rate limits at the hosting layer. Enable registration during enrollment only for a private workspace. Production sessions require HTTPS. The insecure cookie switch exists for localhost browser tests only.
 
 Read [architecture and integration decisions](docs/architecture.md).
+
+Set a private six-digit PCFLIP_ACCESS_CODE for single-workspace access. When configured, the login page accepts only that code and users share one workspace. Attempts are rate-limited in PostgreSQL.

@@ -4,7 +4,7 @@ import { Check, Copy, LoaderCircle } from 'lucide-react';
 import { authenticate, mutate, type State } from '@/app/actions';
 import { Button } from './ui/button';
 
-export function Form({ action, id, label, children, compact, mode }: { action?: string; id?: string; label: string; children?: ReactNode; compact?: boolean; mode?: 'signup' | 'login' }) {
+export function Form({ action, id, label, children, compact, mode }: { action?: string; id?: string; label: string; children?: ReactNode; compact?: boolean; mode?: 'signup' | 'login' | 'code' }) {
   const [state, dispatch, pending] = useActionState<State, FormData>(mode ? authenticate : mutate, {});
   return <form action={dispatch} className={compact ? 'compact-form' : 'entry-form'}>
     {action && <input type="hidden" name="action" value={action} />}
