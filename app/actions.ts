@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { analyzeListing, analyzeNegotiation } from '@/lib/ai';
-import { makePassword, requireUser, signupEnabled, startSession, stopSession, verifyPassword } from '@/lib/auth';
+import { accessCode, signInWithCode, makePassword, requireUser, signupEnabled, startSession, stopSession, verifyPassword } from '@/lib/auth';
 import { database } from '@/lib/db';
 import { assess, categories, euro, today, type Listing } from '@/lib/domain';
 import { normalizeListing, webUrl } from '@/lib/providers';
@@ -25,6 +25,14 @@ function failure(error: unknown): State {
 }
 
 export async function authenticate(_: State, form: FormData): Promise<State> {
+  const configuredCode = accessCode();
+  if (configuredCode) {
+    try {
+      const error = await signInWithCode(form.get('code'), configuredCode);
+      if (error) return { error };
+    } catch (error) { return failure(error); }
+    redirect('/');
+  }
   try {
     const email = z.email().max(254).parse(String(form.get('email')).trim().toLowerCase());
     const password = z.string().min(12).max(128).parse(form.get('password'));
