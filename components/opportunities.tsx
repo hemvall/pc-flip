@@ -135,7 +135,7 @@ export function Settings({ email }: { email: string }) {
     <Heading title="Paramètres" description="Gérez votre espace de travail et consultez l’état des intégrations." />
     <Panel title="Compte"><p>{email}</p></Panel>
     <Panel title="Sources et synchronisation"><div className="stack">{providers.map(p => <div key={p} className="mini-row"><strong>{providerNames[p]}</strong><span>{adapters[p].status}</span></div>)}</div></Panel>
-    <Panel title="Assistant IA" description={aiEnabled() ? 'Configuration serveur détectée.' : 'Non configuré. Renseignez OPENAI_API_KEY et OPENAI_MODEL sur le serveur.'}><p>L’IA utilise les détails de l’annonce et l’historique récent pour préparer des recommandations et des brouillons.</p></Panel>
+    <Panel title="Assistant IA" description={aiEnabled() ? 'Configuration serveur détectée.' : 'Non configuré. Renseignez GROQ_API_KEY sur le serveur.'}><p>L’IA utilise les détails de l’annonce et l’historique récent pour préparer des recommandations et des brouillons.</p></Panel>
     <Panel title="Raccourcis"><div className="mini-row"><span><Plus size={15} /> Importer une annonce</span><kbd>N</kbd></div><div className="mini-row"><span><ArrowDownRight size={15} /> Rechercher</span><kbd>/</kbd></div></Panel>
   </>;
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Boxes, ChartNoAxesCombined, Search } from 'lucide-react';
+import { Activity, Boxes, ChartNoAxesCombined, CircleDollarSign, Search, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { categories, euro, ledger, today, type Workspace } from '@/lib/domain';
 import { Button } from './ui/button';
@@ -10,8 +10,8 @@ export function Heading({ title, description, children }: { title: string; descr
   return <div className="heading"><div><h1>{title}</h1><p>{description}</p></div>{children}</div>;
 }
 
-export function Panel({ title, children, description }: { title: string; children: ReactNode; description?: string }) {
-  return <section className="panel"><div className="panel-heading"><h2>{title}</h2>{description && <p>{description}</p>}</div>{children}</section>;
+export function Panel({ title, children, description, className }: { title: string; children: ReactNode; description?: string; className?: string }) {
+  return <section className={className ? "panel " + className : "panel"}><div className="panel-heading"><h2>{title}</h2>{description && <p>{description}</p>}</div>{children}</section>;
 }
 
 export function Empty({ title, text, href, label }: { title: string; text: string; href?: string; label?: string }) {
@@ -40,18 +40,24 @@ export function Overview({ workspace, analytics = false }: { workspace: Workspac
   return <>
     <Heading title={analytics ? 'Analyses' : 'Vue d’ensemble'} description={analytics ? 'Mesurez vos ventes, vos marges et la rotation de votre stock.' : 'Suivez vos achats, vos montages et vos ventes au même endroit.'} />
     <div className="stats">
-      {[['Capital immobilisé', euro(metrics.capital), 'Achats et frais des PC en cours'], ['Valeur du stock', euro(metrics.stock), 'Estimation des composants détenus'], ['Opportunités actives', metrics.active.length, 'Annonces en attente d’achat'], ['Bénéfice réalisé', euro(metrics.realized), metrics.sales.length + ' vente(s) enregistrée(s)']].map(([label, value, description]) =>
-        <article className="stat" key={label}><span>{label}</span><strong>{value}</strong><small>{description}</small></article>)}
+      {[
+        { label: 'Capital immobilisé', value: euro(metrics.capital), description: 'Achats et frais des PC en cours', icon: Wallet },
+        { label: 'Valeur du stock', value: euro(metrics.stock), description: 'Estimation des composants détenus', icon: Boxes },
+        { label: 'Opportunités actives', value: metrics.active.length, description: 'Annonces en attente d’achat', icon: Activity },
+        { label: 'Bénéfice réalisé', value: euro(metrics.realized), description: metrics.sales.length + ' vente(s) enregistrée(s)', icon: CircleDollarSign },
+      ].map(({ label, value, description, icon: Icon }) =>
+        <article className="stat" key={label}><span><Icon size={16} />{label}</span><strong>{value}</strong><small>{description}</small></article>)}
     </div>
     <div className="dashboard-grid">
-      <Panel title="Résultat mensuel" description="Bénéfice réalisé · 6 derniers mois">
+      <Panel title="Résultat mensuel" description="Bénéfice réalisé · 6 derniers mois" className="performance-panel">
+        <p className="performance-total">{euro(months.reduce((sum, item) => sum + item.value, 0))}</p>
         <div className="chart" aria-label="Bénéfice réalisé par mois">{months.map(m =>
           <div className="chart-column" key={m.key}><span>{euro(m.value)}</span><div className="bar-track"><div className={m.value < 0 ? 'bar negative' : 'bar'} style={{ height: Math.max(2, Math.abs(m.value) / scale * 100) + '%' }} /></div><small>{m.label}</small></div>)}</div>
       </Panel>
       <Panel title={analytics ? 'Rotation du stock' : 'Opportunités récentes'} description={analytics ? 'Délai moyen de l’achat du composant à la revente du PC' : 'Annonces à étudier'}>
         {analytics ? <div className="turnover"><ChartNoAxesCombined /><strong>{metrics.turnover === null ? '—' : metrics.turnover + ' j'}</strong></div> :
           metrics.active.length ? <div className="stack">{metrics.active.slice(0, 4).map(l => <Link className="mini-row" href={'/opportunites/' + l.id} key={l.id}><span>{l.title}</span><b>{euro(l.ask)}</b></Link>)}</div> :
-            <div className="empty compact"><Search size={22} /><p>Aucune annonce enregistrée.</p><Button asChild variant="outline"><Link href="/opportunites?import=1">Importer une annonce</Link></Button></div>}
+            <div className="empty compact"><Search size={22} /><p>Aucune opportunité en attente.</p><Button asChild variant="outline"><Link href="/opportunites?import=1">Importer une annonce</Link></Button></div>}
       </Panel>
     </div>
     <Panel title="Ventes terminées">

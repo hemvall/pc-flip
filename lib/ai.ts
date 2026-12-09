@@ -10,27 +10,30 @@ const negotiation = z.object({
 });
 
 export function aiEnabled() {
-  return Boolean(process.env.OPENAI_API_KEY?.trim() && process.env.OPENAI_MODEL?.trim());
+  return Boolean(process.env.GROQ_API_KEY?.trim());
 }
 
 async function call<T>(name: string, schema: z.ZodType<T>, instructions: string, input: unknown): Promise<T> {
   if (!aiEnabled()) throw new Error('Assistant IA non configuré.');
-  const response = await fetch('https://api.openai.com/v1/responses', {
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
-    headers: { Authorization: 'Bearer ' + process.env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
+    headers: { Authorization: 'Bearer ' + process.env.GROQ_API_KEY, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(25000),
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL, store: false, max_output_tokens: 1800,
-      instructions, input: JSON.stringify(input),
-      tools: [{ type: 'function', name, parameters: z.toJSONSchema(schema), strict: true }],
-      tool_choice: { type: 'function', name }, parallel_tool_calls: false,
+      model: process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-20b',
+      max_completion_tokens: 1200,
+      temperature: 0.2,
+      messages: [{ role: 'system', content: instructions }, { role: 'user', content: JSON.stringify(input) }],
+      tools: [{ type: 'function', function: { name, parameters: z.toJSONSchema(schema) } }],
+      tool_choice: { type: 'function', function: { name } }, parallel_tool_calls: false,
     }),
   });
   if (!response.ok) throw new Error('Assistant IA indisponible. Réessayez.');
   const result = await response.json();
-  const output = result.output?.find((item: { type: string; name: string }) => item.type === 'function_call' && item.name === name);
+  const output = result.choices?.[0]?.message?.tool_calls?.find((item: { type: string; function?: { name: string } }) =>
+    item.type === 'function' && item.function?.name === name);
   if (!output) throw new Error('Réponse IA incomplète. Réessayez.');
-  return schema.parse(JSON.parse(output.arguments));
+  return schema.parse(JSON.parse(output.function.arguments));
 }
 
 export function analyzeListing(listing: Listing) {

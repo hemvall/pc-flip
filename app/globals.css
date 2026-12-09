@@ -146,3 +146,51 @@ details > summary { font-weight: 650 }
 }
 @media (max-width: 380px) { .fields { grid-template-columns: 1fr } .topbar > span { display: none } .top-actions { margin-left: auto } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important } }
+
+/* Dashboard atmosphere, with texture contained to the card surfaces. */
+:root:not([data-theme="light"]) {
+  --bg: #090b12; --rail: #0c0f18; --panel: #111622; --field: #0b1019;
+  --text: #f3f5ff; --muted: #aab4ca; --line: #292f43;
+  --accent: #76f1c9; --accent-ink: #072c24; --accent-wash: #102b2a;
+}
+:root:not([data-theme="light"]) .main-shell:has(.dashboard-view) {
+  background:
+    radial-gradient(ellipse at 86% 0%, #6339ae22, transparent 46%),
+    radial-gradient(ellipse at 12% 35%, #147f8122, transparent 48%),
+    var(--bg);
+}
+.dashboard-view .stat > span { display: flex; align-items: center; gap: 8px; }
+.dashboard-view .performance-panel { position: relative; }
+.dashboard-view .dashboard-grid { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+.dashboard-view .performance-total {
+  color: var(--text); font-size: clamp(29px, 4vw, 46px); font-weight: 650;
+  letter-spacing: -.055em; font-variant-numeric: tabular-nums; line-height: 1;
+}
+:root:not([data-theme="light"]) .dashboard-view :is(.stat, .panel) {
+  position: relative; isolation: isolate; overflow: hidden;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #171d2d, #0d111b 80%);
+  box-shadow: inset 0 1px #ffffff12, 0 14px 36px #00000028;
+}
+:root:not([data-theme="light"]) .dashboard-view .stat:nth-child(1) { --glow: #55bfff; }
+:root:not([data-theme="light"]) .dashboard-view .stat:nth-child(2) { --glow: #aa8fff; }
+:root:not([data-theme="light"]) .dashboard-view .stat:nth-child(3) { --glow: #f39de3; }
+:root:not([data-theme="light"]) .dashboard-view :is(.stat, .performance-panel)::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at 98% 0%, color-mix(in srgb, var(--glow, var(--accent)) 27%, transparent), transparent 68%);
+}
+:root:not([data-theme="light"]) .dashboard-view :is(.stat, .performance-panel)::after {
+  content: ""; position: absolute; inset: 1px; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle, #c0dbff30 .7px, transparent .85px) 0 0 / 6px 6px;
+  mask-image: radial-gradient(ellipse at right, #000, transparent 77%);
+}
+:root:not([data-theme="light"]) .dashboard-view .stat svg { color: var(--glow, var(--accent)); }
+:root:not([data-theme="light"]) .dashboard-view .bar {
+  background: linear-gradient(to top, #225a62, #77f2c8);
+  box-shadow: 0 0 16px #72edb956;
+}
+:root:not([data-theme="light"]) .dashboard-view .bar.negative {
+  background: linear-gradient(to top, #703a65, #ff9aab);
+  box-shadow: 0 0 16px #ff9aab4a;
+}
+@media (max-width: 730px) { .dashboard-view .dashboard-grid { grid-template-columns: minmax(0, 1fr); } }

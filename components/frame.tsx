@@ -54,7 +54,7 @@ export function Frame({ children, email }: { children: ReactNode; email: string 
         }}><Moon size={18} className="moon" /><Sun size={18} className="sun" /></button>
         <Button asChild><Link href="/opportunites?import=1"><Plus size={16} /> Importer une annonce</Link></Button>
       </div></header>
-      <motion.main key={path} initial={reduced ? false : { opacity: .7, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .18 }} className="content">{children}</motion.main>
+      <motion.main key={path} initial={reduced ? false : { opacity: .7, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .18 }} className={path === "/" || path === "/analyses" ? "content dashboard-view" : "content"}>{children}</motion.main>
     </div>
   </div>;
 }

@@ -4,7 +4,7 @@ PC Flip is a French-language workspace for tracking second-hand listings, negoti
 
 ## Local setup
 
-Requires Node.js 22+ and PostgreSQL 17+ (Docker Compose is optional).
+Requires Node.js 22+ and PostgreSQL 17+ (Docker Compose is optional). For Supabase, use a session pooler URL with TLS and an application-specific database role.
 
 ```sh
 npm ci
@@ -20,8 +20,9 @@ Open [localhost:3000](http://localhost:3000), create an account, and import a li
 | --- | --- |
 | `DATABASE_URL` | Required PostgreSQL connection URL. Use TLS configuration appropriate to your database in production. |
 | `ALLOW_SIGNUP` | Set to `true` for account creation. Defaults to closed registration. |
-| `OPENAI_API_KEY` | Optional server credential. |
-| `OPENAI_MODEL` | Optional Responses API model with strict function calling. Set alongside the key. |
+| `GROQ_API_KEY` | Optional Groq server credential. |
+| `GROQ_MODEL` | Optional Groq model with local tool calling. Defaults to openai/gpt-oss-20b. |
+| `MIGRATION_DATABASE_URL` | Optional owner connection for applying migrations to a database with a limited runtime role. |
 
 ## Validation
 
