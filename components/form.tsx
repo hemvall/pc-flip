@@ -5,7 +5,7 @@ import { authenticate, mutate, type State } from '@/app/actions';
 import { allowsDraft } from '@/lib/negotiation';
 import { Button } from './ui/button';
 
-export function Form({ action, id, label, children, compact, mode }: { action?: string; id?: string; label: string; children?: ReactNode; compact?: boolean; mode?: 'signup' | 'login' | 'code' }) {
+export function Form({ action, id, label, children, compact, mode, icon, iconOnly }: { action?: string; id?: string; label: string; children?: ReactNode; compact?: boolean; icon?: ReactNode; iconOnly?: boolean; mode?: 'signup' | 'login' | 'code' }) {
   const [state, dispatch, pending] = useActionState<State, FormData>(mode ? authenticate : mutate, {});
   return <form action={dispatch} className={compact ? 'compact-form' : 'entry-form'}>
     {action && <input type="hidden" name="action" value={action} />}
@@ -13,7 +13,10 @@ export function Form({ action, id, label, children, compact, mode }: { action?: 
     {mode && <input type="hidden" name="mode" value={mode} />}
     <fieldset disabled={pending}>
       {children}
-      <Button type="submit" variant={compact ? 'outline' : 'default'} disabled={pending}>{pending && <LoaderCircle className="spin" size={15} />}{label}</Button>
+            <Button type="submit" variant={compact ? 'outline' : 'default'} disabled={pending}
+        aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined} className={iconOnly ? 'market-icon-button' : undefined}>
+        {pending ? <LoaderCircle className="spin" size={15} /> : icon}{!iconOnly && label}
+      </Button>
     </fieldset>
     {state.error && <p className="error" role="alert">{state.error}</p>}
     {state.ok && <p className="success" role="status">{state.ok}</p>}

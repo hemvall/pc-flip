@@ -7,7 +7,7 @@ import { Button } from './ui/button';
 export const longDate = (date: string) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(date));
 
 export function Heading({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
-  return <div className="heading"><div><h1>{title}</h1><p>{description}</p></div>{children}</div>;
+  return <div className="heading"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>{children}</div>;
 }
 
 export function Panel({ title, children, description, className }: { title: string; children: ReactNode; description?: string; className?: string }) {

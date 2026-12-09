@@ -38,7 +38,9 @@ export function parsePromotions(xml: string, now = Date.now()) {
     if (!category || !ask || ask > (promotionBudgets[category] ?? 0) || !vendor ||
         !/^https:\/\/www\.dealabs\.com\/bons-plans\/[a-z0-9-]+-\d+$/i.test(url) ||
         !Number.isFinite(published) || published < now - 7 * 86400000 || published > now + 86400000) continue;
-    results.push({ title, ask, url, category, published: new Date(published).toISOString(),
+    const photo = decode(item.match(/<media:(?:thumbnail|content)\b[^>]*\burl="([^"]+)"/i)?.[1] ?? '');
+    const image = /^https:\/\/static-pepper\.dealabs\.com\/[^\s"'<>]+$/i.test(photo) ? photo : undefined;
+    results.push({ title, ask, url, category, image, published: new Date(published).toISOString(),
       description: 'Promo signalée chez ' + vendor + ' via Dealabs. Vérifiez le prix final, le stock et les conditions du marchand.' });
   }
   return results.slice(0, 15);
