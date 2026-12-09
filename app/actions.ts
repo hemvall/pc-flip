@@ -20,7 +20,15 @@ function failure(error: unknown): State {
   if (error instanceof z.ZodError || error instanceof TypeError && error.message === 'Invalid URL') {
     return { error: 'Vérifiez les dates, les montants et les champs obligatoires.' };
   }
-  console.error('PC Flip action failed', error instanceof Error ? error.name : 'unknown');
+  const diagnostics = (reason: unknown): string => {
+    if (!(reason instanceof Error)) return 'unknown';
+    const code = 'code' in reason && typeof reason.code === 'string' && /^[A-Z0-9_]{2,40}$/.test(reason.code) ? reason.code : undefined;
+    const hint = reason.message.includes('DATABASE_URL') ? 'invalid_database_url'
+      : /tenant or user not found/i.test(reason.message) ? 'pooler_tenant_not_found'
+      : /timeout/i.test(reason.message) ? 'timeout' : undefined;
+    return [reason.name, code, hint, reason.cause ? diagnostics(reason.cause) : undefined].filter(Boolean).join(' ');
+  };
+  console.error('PC Flip action failed', diagnostics(error));
   return { error: 'Action indisponible. Réessayez.' };
 }
 
