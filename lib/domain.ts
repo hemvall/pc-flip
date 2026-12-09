@@ -1,13 +1,14 @@
 export const categories = ['CPU', 'GPU', 'Carte mère', 'RAM', 'Stockage', 'Alimentation', 'Boîtier', 'Refroidissement'] as const;
 export type Category = typeof categories[number];
 export type Specs = { socket: string; ram: string; format: string; watts: number; length: number; height: number };
+export type Coordinates = { latitude: number; longitude: number };
 export type Provider = 'leboncoin' | 'facebook' | 'manual';
 export type Quote = { url: string; cents: number; sold: boolean };
 export type Analysis = { model: string; estimate: number; risks: string[]; missing: string[] };
 export type Message = { text: string; kind: 'seller' | 'draft' | 'recorded'; at: string };
 export type Listing = {
   id: string; title: string; url: string; provider: Provider; category: Category; ask: number;
-  description: string; city: string; published: string; image: string; quotes: Quote[];
+  description: string; city: string; coordinates?: Coordinates; published: string; image: string; quotes: Quote[];
   budget: number | null; ai?: Analysis; next?: string; flags?: string[]; messages: Message[];
 };
 export type Part = {

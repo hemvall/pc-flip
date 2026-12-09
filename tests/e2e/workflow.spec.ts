@@ -14,10 +14,11 @@ test('import, compare, draft, purchase, assemble, sell and isolate workspace', a
   await page.goto('/opportunites?import=1');
   await page.getByLabel('URL de l’annonce').fill('https://www.leboncoin.fr/ad/informatique/' + token);
   await page.getByLabel('Titre').fill('GPU de test');
-  await page.getByLabel('Catégorie', { exact: true }).first().selectOption('GPU');
+  await page.getByRole('combobox', { name: 'Catégorie', exact: true }).first().selectOption('GPU');
   await page.getByLabel('Prix demandé (€)').fill('100');
   await page.getByRole('button', { name: 'Enregistrer l’annonce' }).click();
   await page.getByRole('link', { name: 'GPU de test' }).click();
+  await expect(page.getByRole('heading', { name: 'GPU de test' })).toBeVisible();
   const dealUrl = page.url();
   await page.screenshot({ path: test.info().outputPath('opportunite.png'), fullPage: true, animations: 'disabled' });
   await page.getByLabel('URL du comparable').fill('https://example.test/comparable');

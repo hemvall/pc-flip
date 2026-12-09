@@ -23,7 +23,7 @@ export function Field({ name, label, value, type = 'text', required, autoFocus, 
 }
 
 export function CategoryField({ value }: { value?: string }) {
-  return <label>Catégorie<select name="category" defaultValue={value ?? categories[0]}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>;
+  return <label>Catégorie<select name="category" aria-label="Catégorie" defaultValue={value ?? categories[0]}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>;
 }
 
 export function Overview({ workspace, analytics = false }: { workspace: Workspace; analytics?: boolean }) {

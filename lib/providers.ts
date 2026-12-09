@@ -1,4 +1,4 @@
-import type { Category, Listing, Provider } from './domain';
+import type { Category, Coordinates, Listing, Provider } from './domain';
 
 export const providerNames: Record<Provider, string> = { leboncoin: 'Leboncoin', facebook: 'Facebook Marketplace', manual: 'Autre source' };
 export const providerStatus: Record<Provider, string> = {
@@ -26,7 +26,15 @@ export function normalizeListing(raw: string) {
   return { url: url.href, provider, key: url.href };
 }
 
-export type Search = { term?: string; category?: Category; provider?: Provider; max?: number; city?: string };
+export function distanceKm(a: Coordinates, b: Coordinates) {
+  const rad = Math.PI / 180;
+  const latitude = (b.latitude - a.latitude) * rad;
+  const longitude = (b.longitude - a.longitude) * rad;
+  const chord = Math.sin(latitude / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(longitude / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(Math.min(1, chord)));
+}
+
+export type Search = { term?: string; category?: Category; max?: number; city?: string; radius?: { center: Coordinates; km: number } };
 export interface MarketplaceAdapter {
   status: string;
   search(listings: Listing[], filters: Search): Listing[];
@@ -38,6 +46,7 @@ export const adapters = Object.fromEntries(Object.entries(providerStatus).map(([
       (!filters.term || (item.title + ' ' + item.description).toLocaleLowerCase('fr').includes(filters.term.toLocaleLowerCase('fr'))) &&
       (!filters.category || filters.category === item.category) &&
       (filters.max === undefined || item.ask <= filters.max) &&
-      (!filters.city || item.city.toLocaleLowerCase('fr').includes(filters.city.toLocaleLowerCase('fr'))));
+      (!filters.city || item.city.toLocaleLowerCase('fr').includes(filters.city.toLocaleLowerCase('fr'))) &&
+      (!filters.radius || item.coordinates !== undefined && distanceKm(filters.radius.center, item.coordinates) <= filters.radius.km));
   },
 }])) as Record<Provider, MarketplaceAdapter>;

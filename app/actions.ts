@@ -101,9 +101,13 @@ export async function mutate(_: State, form: FormData): Promise<State> {
         case 'import': {
           const item = normalizeListing(url('url'));
           if (data.listings.some(l => normalizeListing(l.url).key === item.key)) throw new InputError('Cette annonce est déjà enregistrée.');
+          const coordinate = (name: string, limit: number) => z.coerce.number().finite().min(-limit).max(limit).parse(required(name, 20).replace(',', '.'));
+          const coordinates = field('latitude') || field('longitude')
+            ? { latitude: coordinate('latitude', 90), longitude: coordinate('longitude', 180) }
+            : undefined;
           data.listings.unshift({
             id: randomUUID(), title: required('title'), url: item.url, provider: item.provider, category: category(),
-            ask: money('ask'), description: optional('description'), city: optional('city', 100),
+            ask: money('ask'), description: optional('description'), city: optional('city', 100), coordinates,
             published: field('published') ? date('published') : '', image: field('image') ? url('image') : '',
             budget: null, quotes: [], messages: [],
           });
@@ -139,7 +143,7 @@ export async function mutate(_: State, form: FormData): Promise<State> {
           data.parts.unshift({
             id: randomUUID(), listingId: listing?.id, title: listing?.title ?? required('title'), category: listing?.category ?? category(),
             cost, value: field('value') ? money('value') : (listing ? assess(listing).value ?? cost : cost), date: bought,
-            source: field('source') || listing?.provider || '', condition: optional('condition', 180), tests: '', warranty: '', status: 'stock',
+            source: optional('source', 180) || listing?.provider || '', condition: optional('condition', 180), tests: '', warranty: '', status: 'stock',
             specs: { socket: '', ram: '', format: '', watts: 0, length: 0, height: 0 },
           });
           break;

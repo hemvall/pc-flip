@@ -17,6 +17,10 @@ describe('manual providers', () => {
     expect(adapters.facebook.search([listing], { city: 'par', term: 'rtx', max: 15000 })).toEqual([listing]);
     expect(adapters.facebook.search([listing], { max: 14999 })).toEqual([]);
     expect(adapters.leboncoin.search([listing], {})).toEqual([]);
+    const tagged = { ...listing, coordinates: { latitude: 48.8566, longitude: 2.3522 } };
+    const center = { latitude: 48.859, longitude: 2.351 };
+    expect(adapters.facebook.search([listing, tagged], { radius: { center, km: 1 } })).toEqual([tagged]);
+    expect(adapters.facebook.search([tagged], { radius: { center, km: .1 } })).toEqual([]);
   });
 });
 

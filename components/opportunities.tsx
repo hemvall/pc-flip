@@ -16,7 +16,14 @@ export function Opportunities({ workspace, query }: { workspace: Workspace; quer
   const provider = providers.find(p => p === filter('source'));
   const category = categories.find(c => c === filter('categorie'));
   const max = Number(filter('max'));
-  const search: Filters = { term: filter('q'), category, city: filter('ville'), max: max > 0 ? Math.round(max * 100) : undefined };
+  const latitude = Number(filter('lat').replace(',', '.'));
+  const longitude = Number(filter('lon').replace(',', '.'));
+  const km = Number(filter('km').replace(',', '.'));
+  const radiusRequested = Boolean(filter('km') || filter('lat') || filter('lon'));
+  const radius = filter('lat') && filter('lon') && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && km > 0 && km <= 20000
+    ? { center: { latitude, longitude }, km }
+    : undefined;
+  const search: Filters = { term: filter('q'), category, city: filter('ville'), max: max > 0 ? Math.round(max * 100) : undefined, radius };
   const rows = (provider ? [provider] : providers).flatMap(p => adapters[p].search(workspace.listings, search)).sort((a, b) => workspace.listings.indexOf(a) - workspace.listings.indexOf(b));
   return <>
     <Heading title="Opportunités" description="Centralisez vos annonces et estimez votre marge avant d’acheter." />
@@ -27,6 +34,9 @@ export function Opportunities({ workspace, query }: { workspace: Workspace; quer
         <CategoryField /><Field label="Prix demandé (€)" name="ask" type="number" required />
         <Field label="Ville" name="city" /><Field label="Date de publication" name="published" type="date" />
         <Field label="URL de la photo" name="image" type="url" />
+        <details className="wide"><summary>Coordonnées approximatives (facultatif)</summary><div className="fields">
+          <Field label="Latitude" name="latitude" placeholder="48.8566" /><Field label="Longitude" name="longitude" placeholder="2.3522" />
+        </div></details>
         <label className="wide">Description<textarea name="description" rows={3} /></label>
       </div></Form>
     </Panel> : null}
@@ -37,7 +47,14 @@ export function Opportunities({ workspace, query }: { workspace: Workspace; quer
         <label>Catégorie<select name="categorie" defaultValue={category ?? ''}><option value="">Toutes</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
         <Field label="Ville" name="ville" value={filter('ville')} /><Field label="Prix max (€)" name="max" type="number" value={filter('max')} />
         <Button type="submit" variant="outline"><Search size={15} /> Filtrer</Button>
+        <details className="wide" open={radiusRequested || undefined}><summary>Recherche par rayon</summary><div className="fields">
+          <Field label="Latitude du centre" name="lat" value={filter('lat')} placeholder="48.8566" />
+          <Field label="Longitude du centre" name="lon" value={filter('lon')} placeholder="2.3522" />
+          <Field label="Rayon (km)" name="km" type="number" value={filter('km')} />
+          <p>Les annonces renseignées avec des coordonnées apparaissent dans cette recherche.</p>
+        </div></details>
       </form>
+      {radiusRequested && !radius && <p className='error' role='alert'>Renseignez le centre et un rayon valide.</p>}
       {rows.length ? <div className="table-scroll"><table><thead><tr><th>Annonce</th><th>Source</th><th>Prix demandé</th><th>Marge estimée</th><th>Score</th></tr></thead><tbody>
         {rows.map(l => { const result = assess(l); return <tr key={l.id}><td><Link href={'/opportunites/' + l.id}>{l.title} <ArrowUpRight size={13} /></Link><small>{[l.category, l.city].filter(Boolean).join(' · ')}</small></td><td>{providerNames[l.provider]}</td><td>{euro(l.ask)}</td><td>{result.margin === null ? '—' : euro(result.margin)}</td><td>{result.score ?? '—'}</td></tr>; })}
       </tbody></table></div> : <Empty title={workspace.listings.length ? 'Aucun résultat' : 'Aucune annonce enregistrée'} text={workspace.listings.length ? 'Ajustez les filtres de recherche.' : 'Importez une annonce pour calculer son potentiel.'} href={workspace.listings.length ? '/opportunites' : '/opportunites?import=1'} label={workspace.listings.length ? 'Effacer les filtres' : 'Importer une annonce'} />}
