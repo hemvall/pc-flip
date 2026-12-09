@@ -36,7 +36,7 @@ test('import, compare, draft, purchase, assemble, sell and isolate workspace', a
   await expect(page.getByLabel('Modifier le brouillon')).toHaveValue(/80,00\s*€/);
   await page.getByLabel('Message', { exact: true }).fill('Bonjour, je peux faire 90 €.');
   await page.getByRole('button', { name: 'Consigner le message' }).click();
-  await expect(page.getByText('Bonjour, je peux faire 90 €.')).toBeVisible();
+  await expect(page.locator('article.message').getByText('Bonjour, je peux faire 90 €.', { exact: true })).toBeVisible();
   await expect(page.getByText('Dernier prix détecté')).toBeVisible();
   await page.getByRole('button', { name: 'Préparer un brouillon' }).click();
   await expect(page.getByLabel('Modifier le brouillon')).toHaveCount(2);
