@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { readWorkspace } from '@/lib/workspace';
+import { Watchboard } from '@/components/watch';
 import { Overview } from '@/components/view';
 import { Deal, Inbox, Opportunities, Settings } from '@/components/opportunities';
 import { Builds, BuildDetail, Inventory } from '@/components/inventory';
@@ -11,6 +12,7 @@ export default async function WorkspacePage({ params, searchParams }: { params: 
   const [id] = detail;
   const user = await requireUser();
   const workspace = await readWorkspace(user.id);
+  if (section === 'bons-plans' && !id) return <Watchboard workspace={workspace} />;
   if (section === 'opportunites' && !id) return <Opportunities workspace={workspace} query={await searchParams} />;
   if (section === 'opportunites') {
     const listing = workspace.listings.find(l => l.id === id);

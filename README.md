@@ -43,3 +43,7 @@ Provision PostgreSQL and a Node.js host with HTTPS. Configure the environment, r
 Read [architecture and integration decisions](docs/architecture.md).
 
 Set a private six-digit PCFLIP_ACCESS_CODE for single-workspace access. When configured, the login page accepts only that code and users share one workspace. Attempts are rate-limited in PostgreSQL.
+
+## Deal watch
+
+Set the production EBAY_CLIENT_ID and EBAY_CLIENT_SECRET for an app authorized for the eBay Browse API. Set a random CRON_SECRET in Vercel production. The watch runs daily at 06:00 UTC and only recommends used fixed-price listings with known delivery costs below a saved budget. Offers are ranked by total asking price, with no claim about resale value. Groq can import directly from pasted listing or alert text with explicit links and prices.

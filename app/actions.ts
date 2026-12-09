@@ -5,13 +5,14 @@ import { eq, lt } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { analyzeListing, analyzeNegotiation } from '@/lib/ai';
+import { analyzeListing, analyzeNegotiation, extractListings } from '@/lib/ai';
 import { accessCode, signInWithCode, makePassword, requireUser, signupEnabled, startSession, stopSession, verifyPassword } from '@/lib/auth';
 import { database } from '@/lib/db';
 import { assess, categories, euro, today, type Listing } from '@/lib/domain';
 import { normalizeListing, webUrl } from '@/lib/providers';
 import { sessions, users } from '@/lib/schema';
 import { readWorkspace, updateWorkspace } from '@/lib/workspace';
+import { refreshWatches, removeWatch } from '@/lib/watch';
 
 export type State = { error?: string; ok?: string };
 class InputError extends Error {}
@@ -86,7 +87,41 @@ export async function mutate(_: State, form: FormData): Promise<State> {
   const id = field('id');
   const now = new Date().toISOString();
   try {
-    if (action === 'analyze' || action === 'aiDraft') {
+    if (action === 'saveWatch') {
+      const term = required('term', 100);
+      const max = money('max');
+      if (max < 100) throw new InputError('Le budget doit être d’au moins 1 €.');
+      await updateWorkspace(user.id, data => {
+        const watches = data.watches ??= [];
+        if (watches.length >= 3) throw new InputError('Vous pouvez suivre jusqu’à trois recherches.');
+        if (watches.some(w => w.term.toLocaleLowerCase('fr') === term.toLocaleLowerCase('fr') && w.max === max)) throw new InputError('Cette recherche est déjà suivie.');
+        watches.push({ id: randomUUID(), term, category: category(), max, results: [] });
+      });
+      await refreshWatches(user.id);
+    } else if (action === 'refreshWatches') {
+      await refreshWatches(user.id);
+    } else if (action === 'removeWatch') {
+      await removeWatch(user.id, id);
+    } else if (action === 'quickImport') {
+      const text = required('text', 10000);
+      const extracted = await extractListings(text);
+      let imported = 0;
+      await updateWorkspace(user.id, data => {
+        for (const entry of extracted) {
+          let link: ReturnType<typeof normalizeListing>;
+          try { link = normalizeListing(entry.url); } catch { continue; }
+          const explicitPrices = [...text.matchAll(/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:€|EUR)/gi)];
+          if (!explicitPrices.some(match => Math.round(Number(match[1].replace(',', '.')) * 100) === entry.ask)) continue;
+          if (data.listings.some(l => normalizeListing(l.url).key === link.key)) continue;
+          data.listings.unshift({ ...entry, id: randomUUID(), url: link.url, provider: link.provider,
+            description: '', published: '', image: '', budget: null, quotes: [], messages: [] });
+          imported++;
+        }
+      });
+      if (!imported) throw new InputError('Aucune nouvelle annonce avec lien et prix explicites. Vérifiez le texte ou utilisez la saisie manuelle.');
+      revalidatePath('/', 'layout');
+      return { ok: imported + (imported === 1 ? ' annonce importée.' : ' annonces importées.') };
+    } else if (action === 'analyze' || action === 'aiDraft') {
       const current = (await readWorkspace(user.id)).listings.find(item => item.id === id);
       if (!current) throw new InputError('Annonce introuvable.');
       try {
@@ -114,6 +149,17 @@ export async function mutate(_: State, form: FormData): Promise<State> {
       const existing = (listingId: string) => data.parts.some(p => p.listingId === listingId);
 
       switch (action) {
+        case 'saveWatchDeal': {
+          const watch = data.watches?.find(w => w.id === id);
+          const deal = watch?.results.find(d => d.id === field('item'));
+          if (!watch || !deal) throw new InputError('Annonce introuvable. Actualisez la veille.');
+          const link = normalizeListing(deal.url);
+          if (data.listings.some(l => normalizeListing(l.url).key === link.key)) throw new InputError('Cette annonce est déjà enregistrée.');
+          data.listings.unshift({ id: randomUUID(), title: deal.title, category: watch.category, url: link.url, provider: 'ebay',
+            ask: deal.total, description: 'Prix relevé avec le coût de livraison indiqué par eBay.', city: '',
+            published: '', image: deal.image, budget: watch?.max ?? null, quotes: [], messages: [] });
+          break;
+        }
         case 'import': {
           const item = normalizeListing(url('url'));
           if (data.listings.some(l => normalizeListing(l.url).key === item.key)) throw new InputError('Cette annonce est déjà enregistrée.');

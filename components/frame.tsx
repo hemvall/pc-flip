@@ -9,6 +9,7 @@ import { Button } from './ui/button';
 
 const nav = [
   { href: '/', name: 'Vue d’ensemble', icon: LayoutGrid },
+  { href: '/bons-plans', name: 'Bons plans', icon: Activity },
   { href: '/opportunites', name: 'Opportunités', icon: Search },
   { href: '/negociations', name: 'Négociations', icon: MessageSquare },
   { href: '/inventaire', name: 'Inventaire', icon: Boxes },
