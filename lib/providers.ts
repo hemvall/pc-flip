@@ -1,0 +1,43 @@
+import type { Category, Listing, Provider } from './domain';
+
+export const providerNames: Record<Provider, string> = { leboncoin: 'Leboncoin', facebook: 'Facebook Marketplace', manual: 'Autre source' };
+export const providerStatus: Record<Provider, string> = {
+  leboncoin: 'Import manuel · accès partenaire requis pour une connexion',
+  facebook: 'Import manuel · accès Marketplace non disponible pour ce compte',
+  manual: 'Import par URL et saisie des informations',
+};
+
+export function webUrl(raw: string) {
+  const url = new URL(raw);
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('URL HTTP(S) requise.');
+  return url;
+}
+
+export function normalizeListing(raw: string) {
+  const url = webUrl(raw);
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  const provider: Provider = host === 'leboncoin.fr' ? 'leboncoin' : ['facebook.com', 'm.facebook.com', 'web.facebook.com'].includes(host) ? 'facebook' : 'manual';
+  const id = provider === 'leboncoin' ? url.pathname.match(/^\/ad\/[^/]+\/(\d+)/)?.[1] : provider === 'facebook' ? url.pathname.match(/^\/marketplace\/item\/(\d+)/)?.[1] : undefined;
+  if (id) return { url: provider === 'leboncoin' ? 'https://www.leboncoin.fr' + url.pathname.replace(/\/$/, '') : 'https://www.facebook.com/marketplace/item/' + id, provider, key: provider + ':' + id };
+  url.hash = '';
+  for (const key of [...url.searchParams.keys()]) if (key.startsWith('utm_') || key === 'fbclid') url.searchParams.delete(key);
+  url.searchParams.sort();
+  url.pathname = url.pathname.replace(/\/$/, '') || '/';
+  return { url: url.href, provider, key: url.href };
+}
+
+export type Search = { term?: string; category?: Category; provider?: Provider; max?: number; city?: string };
+export interface MarketplaceAdapter {
+  status: string;
+  search(listings: Listing[], filters: Search): Listing[];
+}
+export const adapters = Object.fromEntries(Object.entries(providerStatus).map(([provider, status]) => [provider, {
+  status,
+  search(listings: Listing[], filters: Search) {
+    return listings.filter(item => item.provider === provider &&
+      (!filters.term || (item.title + ' ' + item.description).toLocaleLowerCase('fr').includes(filters.term.toLocaleLowerCase('fr'))) &&
+      (!filters.category || filters.category === item.category) &&
+      (filters.max === undefined || item.ask <= filters.max) &&
+      (!filters.city || item.city.toLocaleLowerCase('fr').includes(filters.city.toLocaleLowerCase('fr'))));
+  },
+}])) as Record<Provider, MarketplaceAdapter>;
