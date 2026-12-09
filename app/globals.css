@@ -2,16 +2,16 @@
 
 :root {
   color-scheme: dark;
-  --bg: #0e1114; --rail: #111518; --panel: #151a1e; --field: #101518;
-  --text: #edf2ef; --muted: #a0aca8; --line: #2a3535;
-  --accent: #a5edb2; --accent-ink: #143520; --accent-wash: #20362b;
+  --bg: #0a0d16; --rail: #0e121f; --panel: #141a29; --field: #0d1320;
+  --text: #edf2ff; --muted: #a5afc6; --line: #2c354d;
+  --accent: #9bcaff; --accent-ink: #142c55; --accent-wash: #1c2b4a;
   --error: #ff9a94; --negative: #eb8985;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f0f3f0; --rail: #e7ece8; --panel: #fbfcfb; --field: #f3f6f3;
-  --text: #192620; --muted: #52635a; --line: #d3ddd6;
-  --accent: #215e39; --accent-ink: #fff; --accent-wash: #dbece0;
+  --bg: #eff3fa; --rail: #e7edf7; --panel: #fbfcff; --field: #f1f5fc;
+  --text: #192435; --muted: #52617a; --line: #d3ddeb;
+  --accent: #244fa0; --accent-ink: #fff; --accent-wash: #dce8fa;
   --error: #9e2626; --negative: #ac3d3a;
 }
 * { box-sizing: border-box }
@@ -151,12 +151,12 @@ details > summary { font-weight: 650 }
 :root:not([data-theme="light"]) {
   --bg: #090b12; --rail: #0c0f18; --panel: #111622; --field: #0b1019;
   --text: #f3f5ff; --muted: #aab4ca; --line: #292f43;
-  --accent: #76f1c9; --accent-ink: #072c24; --accent-wash: #102b2a;
+  --accent: #a4caff; --accent-ink: #0f2348; --accent-wash: #192a49;
 }
 :root:not([data-theme="light"]) .main-shell:has(.dashboard-view) {
   background:
     radial-gradient(ellipse at 86% 0%, #6339ae22, transparent 46%),
-    radial-gradient(ellipse at 12% 35%, #147f8122, transparent 48%),
+    radial-gradient(ellipse at 12% 35%, #3064bc2b, transparent 48%),
     var(--bg);
 }
 .dashboard-view .stat > span { display: flex; align-items: center; gap: 8px; }
@@ -186,8 +186,8 @@ details > summary { font-weight: 650 }
 }
 :root:not([data-theme="light"]) .dashboard-view .stat svg { color: var(--glow, var(--accent)); }
 :root:not([data-theme="light"]) .dashboard-view .bar {
-  background: linear-gradient(to top, #225a62, #77f2c8);
-  box-shadow: 0 0 16px #72edb956;
+  background: linear-gradient(to top, #294383, #9bc7ff);
+  box-shadow: 0 0 16px #7daaff56;
 }
 :root:not([data-theme="light"]) .dashboard-view .bar.negative {
   background: linear-gradient(to top, #703a65, #ff9aab);
