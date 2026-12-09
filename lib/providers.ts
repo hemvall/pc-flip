@@ -1,10 +1,11 @@
 import type { Category, Coordinates, Listing, Provider } from './domain';
 
-export const providerNames: Record<Provider, string> = { leboncoin: 'Leboncoin', facebook: 'Facebook Marketplace', ebay: 'eBay', manual: 'Autre source' };
+export const providerNames: Record<Provider, string> = { leboncoin: 'Leboncoin', facebook: 'Facebook Marketplace', ebay: 'eBay', dealabs: 'Dealabs', manual: 'Autre source' };
 export const providerStatus: Record<Provider, string> = {
   leboncoin: 'Import manuel · accès partenaire requis pour une connexion',
   facebook: 'Import manuel · accès Marketplace non disponible pour ce compte',
   ebay: 'Recherche via l’API officielle eBay lorsqu’elle est connectée',
+  dealabs: 'Flux RSS informatique · promotions marchands',
   manual: 'Import par URL et saisie des informations',
 };
 
@@ -17,7 +18,7 @@ export function webUrl(raw: string) {
 export function normalizeListing(raw: string) {
   const url = webUrl(raw);
   const host = url.hostname.toLowerCase().replace(/^www\./, '');
-  const provider: Provider = host === 'leboncoin.fr' ? 'leboncoin' : ['facebook.com', 'm.facebook.com', 'web.facebook.com'].includes(host) ? 'facebook' : host === 'ebay.fr' ? 'ebay' : 'manual';
+  const provider: Provider = host === 'leboncoin.fr' ? 'leboncoin' : ['facebook.com', 'm.facebook.com', 'web.facebook.com'].includes(host) ? 'facebook' : host === 'ebay.fr' ? 'ebay' : host === 'dealabs.com' ? 'dealabs' : 'manual';
   const id = provider === 'leboncoin' ? url.pathname.match(/^\/ad\/[^/]+\/(\d+)/)?.[1] : provider === 'facebook' ? url.pathname.match(/^\/marketplace\/item\/(\d+)/)?.[1] : undefined;
   if (id) return { url: provider === 'leboncoin' ? 'https://www.leboncoin.fr' + url.pathname.replace(/\/$/, '') : 'https://www.facebook.com/marketplace/item/' + id, provider, key: provider + ':' + id };
   const ebayId = provider === 'ebay' ? url.pathname.match(/^\/itm\/(?:[^/]+\/)?(\d+)\/?$/)?.[1] : undefined;

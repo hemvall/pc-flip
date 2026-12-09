@@ -82,7 +82,7 @@ export function Opportunities({ workspace, query }: { workspace: Workspace; quer
       <form className="filters" action="/opportunites">
         {searchId && <input type="hidden" name="veille" value={searchId} />}
         <label>Vue<select name="vue" defaultValue={view}>{Object.entries(views).map(([v, name]) => <option value={v} key={v}>{name}</option>)}</select></label>
-        <Field label="Rechercher" name="q" value={filter('q')} autoFocus={filter('recherche') === '1'} placeholder="Modèle, référence…" />
+        <Field label="Rechercher" name="q" type="search" value={filter('q')} autoFocus={filter('recherche') === '1'} placeholder="Modèle, référence…" />
         <label>Source<select name="source" defaultValue={provider ?? ''}><option value="">Toutes</option>{providers.map(p => <option value={p} key={p}>{providerNames[p]}</option>)}</select></label>
         <label>Catégorie<select name="categorie" defaultValue={category ?? ''}><option value="">Toutes</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
         <Field label="Ville" name="ville" value={filter('ville')} /><Field label="Prix max (€)" name="max" type="number" value={filter('max')} />
@@ -103,7 +103,7 @@ export function Opportunities({ workspace, query }: { workspace: Workspace; quer
         <div><strong>{euro(l.ask)}</strong><small>Prix vendeur</small></div>
         <div><strong>{result.resaleMargin === null ? '—' : euro(result.resaleMargin)}</strong><small>Marge nette estimée · confiance {result.confidence}</small></div>
         <div className="opportunity-actions">
-          <Button asChild variant="outline"><Link href={'/negociations/' + l.id}>Négocier</Link></Button>
+                    <Button asChild variant="outline"><Link href={(l.provider === 'dealabs' ? '/opportunites/' : '/negociations/') + l.id}>{l.provider === 'dealabs' ? 'Évaluer' : 'Négocier'}</Link></Button>
           <Form action="disposition" id={l.id} compact label={l.disposition === 'saved' ? 'Retirer des favoris' : l.disposition === 'ignored' ? 'Réafficher' : 'Enregistrer'}>
             <input type="hidden" name="value" value={l.disposition ? 'active' : 'saved'} />
           </Form>
@@ -119,7 +119,9 @@ export function Deal({ listing, bought }: { listing: Listing; bought: boolean })
   return <>
     <Link className="text-link back" href="/opportunites"><ArrowLeft size={15} />Opportunités</Link>
     <Heading title={listing.title} description={[listing.category, providerNames[listing.provider], listing.city, listing.published && longDate(listing.published)].filter(Boolean).join(' · ')}>
-      <Button asChild variant="outline"><Link href={'/negociations/' + listing.id}>Ouvrir la négociation <ArrowUpRight size={15} /></Link></Button>
+            {listing.provider === 'dealabs'
+        ? <Button asChild variant="outline"><a href={listing.url} target="_blank" rel="noreferrer">Ouvrir la promotion <ArrowUpRight size={15} /></a></Button>
+        : <Button asChild variant="outline"><Link href={'/negociations/' + listing.id}>Ouvrir la négociation <ArrowUpRight size={15} /></Link></Button>}
     </Heading>
     <div className="stats">
       {[['Prix demandé', euro(listing.ask)], ['Valeur estimée', assessment.value === null ? '—' : euro(assessment.value)], ['Marge nette estimée', assessment.resaleMargin === null ? '—' : euro(assessment.resaleMargin)], ['Score', assessment.score === null ? '—' : assessment.score + '/100']].map(([label, value]) => <article className="stat" key={label}><span>{label}</span><strong>{value}</strong></article>)}
@@ -171,6 +173,7 @@ export function Settings({ email, workspace }: { email: string; workspace: Works
     <Panel title="Compte"><p>{email}</p></Panel>
     <Panel title="Sources et synchronisation" description="Les identifiants se règlent côté serveur. Les recherches sont activées dans Bons plans.">
       {watchProviders.map(provider => <div className="mini-row" key={provider}><strong>{providerNames[provider]}</strong><span>{sourceHealth(workspace, provider)}</span></div>)}
+      <div className="mini-row"><strong>Dealabs Informatique</strong><span>{workspace.radar?.error ? 'Erreur de synchronisation' : workspace.radar?.checked ? 'Connecté · promotions RSS' : 'Flux RSS · collecte quotidienne'}</span></div>
       <div className="mini-row"><strong>Alertes Gmail Leboncoin</strong><span>{gmailConfigured(email) ? workspace.mailbox?.error ? 'Erreur de synchronisation' : workspace.mailbox?.checked ? 'Connecté' : 'Configuré · synchronisation à tester' : 'Configuration requise'}</span></div>
       {gmailConfigured(email) && <Form action="mailSync" label="Tester la boîte d’alertes" compact />}
       <details><summary>Configurer un accès</summary><ul className="flags">

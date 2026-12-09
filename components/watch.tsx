@@ -8,6 +8,7 @@ import { normalizeListing, providerNames } from '@/lib/providers';
 import { latestPriceDrop, withMarketComparables } from '@/lib/pricing';
 import { isClosed, stageOf } from '@/lib/negotiation';
 import { Form } from './form';
+import { RadarPanel } from './radar';
 import { CategoryField, Field, Heading, Panel } from './view';
 
 export function sourceHealth(workspace: Workspace, provider: typeof watchProviders[number]) {
@@ -49,6 +50,7 @@ export function Watchboard({ workspace, email }: { workspace: Workspace; email: 
       <Link className="text-link" href={'/opportunites/' + item.id}>{item.title} <ArrowUpRight size={14} /></Link>
       <strong>{drop > 0 ? 'Baisse de ' + euro(drop) : 'Marge estimée ' + euro(result.resaleMargin ?? 0)}</strong>
     </div>)}</Panel>}
+    <RadarPanel workspace={workspace} />
     <Panel title="Sources">
       {watchProviders.map(provider => <div key={provider} className="mini-row"><strong>{providerNames[provider]}</strong><span>{sourceHealth(workspace, provider)}</span></div>)}
       <div className="link-row"><Link className="text-link" href="/parametres">Configurer les sources</Link><Link className="text-link" href="/opportunites?import=1">Importer une alerte ou une sélection</Link></div>

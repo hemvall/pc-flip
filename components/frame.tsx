@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { Activity, Boxes, ChartNoAxesCombined, Cpu, LayoutGrid, LogOut, MessageSquare, Moon, Plus, Search, Settings, Sun } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+
 import { logout } from '@/app/actions';
 import { Button } from './ui/button';
 
@@ -18,6 +18,11 @@ const nav = [
   { href: '/parametres', name: 'Paramètres', icon: Settings },
 ];
 
+function NavigationPending() {
+  const { pending } = useLinkStatus();
+  return pending ? <span className="nav-progress" aria-hidden="true" /> : null;
+}
+
 export function Brand() {
   return <Link href="/" className="brand"><span className="brand-mark"><Activity size={21} /></span><span>PC<span className="brand-accent"> Flip</span></span></Link>;
 }
@@ -25,7 +30,7 @@ export function Brand() {
 export function Frame({ children, email }: { children: ReactNode; email: string }) {
   const path = usePathname();
   const router = useRouter();
-  const reduced = useReducedMotion();
+
   const active = nav.find(n => n.href === '/' ? path === '/' : path.startsWith(n.href));
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
@@ -41,7 +46,8 @@ export function Frame({ children, email }: { children: ReactNode; email: string 
       <Brand />
       <p className="nav-caption">ESPACE DE TRAVAIL</p>
       <nav aria-label="Navigation principale">{nav.map(({ href, name, icon: Icon }) =>
-        <Link key={href} href={href} aria-current={active?.href === href ? 'page' : undefined}><Icon size={17} /><span>{name}</span></Link>)}</nav>
+        <Link key={href} href={href} prefetch={['/', '/bons-plans', '/opportunites', '/negociations'].includes(href) ? true : undefined}
+          aria-current={active?.href === href ? 'page' : undefined}><Icon size={17} /><span>{name}</span><NavigationPending /></Link>)}</nav>
       <div className="account"><div className="avatar">{email.slice(0, 2).toUpperCase()}</div><span title={email}>{email}</span>
         <form action={logout}><button className="icon-btn" aria-label="Se déconnecter"><LogOut size={15} /></button></form>
       </div>
@@ -55,7 +61,7 @@ export function Frame({ children, email }: { children: ReactNode; email: string 
         }}><Moon size={18} className="moon" /><Sun size={18} className="sun" /></button>
         <Button asChild><Link href="/opportunites?import=1"><Plus size={16} /> Importer une annonce</Link></Button>
       </div></header>
-      <motion.main key={path} initial={reduced ? false : { opacity: .7, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .18 }} className={path === "/" || path === "/analyses" ? "content dashboard-view" : "content"}>{children}</motion.main>
+      <main className={path === "/" || path === "/analyses" ? "content dashboard-view" : "content"}>{children}</main>
     </div>
   </div>;
 }

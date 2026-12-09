@@ -202,3 +202,53 @@ details > summary { font-weight: 650 }
   .opportunity-card { grid-template-columns: 1fr 1fr; }
   .opportunity-card > :first-child, .opportunity-actions { grid-column: 1 / -1; }
 }
+
+.sidebar nav a { position: relative; transition: background-color 140ms ease, color 140ms ease; }
+.nav-progress { position: absolute; right: 9px; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); opacity: 0; animation: nav-pending 500ms 140ms ease-in-out infinite alternate; }
+@keyframes nav-pending { to { opacity: 1; } }
+.button { gap: 8px; min-height: 38px; border-radius: 9px; transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease; }
+.button:hover { filter: none; }
+.button.primary:hover { background: color-mix(in srgb, var(--accent), var(--panel) 13%); }
+.button.outline:hover { border-color: color-mix(in srgb, var(--accent), var(--line) 54%); background: color-mix(in srgb, var(--accent), var(--field) 8%); }
+.button:active { transform: translateY(1px); }
+input:not([type="checkbox"]), select, textarea { min-height: 38px; border-radius: 9px; transition: border-color 140ms ease, box-shadow 140ms ease; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent), transparent 82%); }
+input[type="search"] {
+  padding-inline-start: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b89a5' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-size: 15px; background-position: left 10px center;
+}
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: flex; align-items: center; gap: 8px; }
+  select::picker-icon { color: var(--muted); margin-inline-start: auto; transition: transform 150ms ease; }
+  select:open::picker-icon { transform: rotate(180deg); }
+  select::picker(select) {
+    max-height: 280px; margin-block-start: 6px; padding: 5px;
+    background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 11px;
+    box-shadow: 0 16px 36px #0005; opacity: 0; transform: translateY(-4px) scale(.99);
+    transition: opacity 150ms ease, transform 150ms ease, display 150ms allow-discrete, overlay 150ms allow-discrete;
+  }
+  select:open::picker(select) { opacity: 1; transform: translateY(0) scale(1); }
+  @starting-style { select:open::picker(select) { opacity: 0; transform: translateY(-4px) scale(.99); } }
+  select option { padding: 7px 8px; border-radius: 6px; }
+  select option:is(:hover, :focus-visible) { background: var(--accent-wash); }
+  select option:checked { color: var(--accent); font-weight: 650; }
+}
+.radar-brief { display: flex; gap: 12px; align-items: start; padding: 13px 15px; border-radius: 10px; background: var(--accent-wash); }
+.radar-brief > svg { color: var(--accent); }
+.radar-brief p { margin-top: 3px; }
+.radar-offers { display: grid; gap: 6px; }
+.radar-offer { display: grid; grid-template-columns: minmax(0, 1fr) max-content auto; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); transition: background-color 140ms ease; }
+.radar-offer:hover { background: var(--accent-wash); }
+.radar-offer small, .radar-offer strong { display: block; }
+.radar-targets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.radar-target { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
+.radar-target h3 { font-size: 15px; }
+.radar-target-top { display: flex; justify-content: space-between; gap: 8px; }
+.radar-target-top > span { display: inline-flex; gap: 5px; align-items: center; color: var(--accent); font-size: 12px; }
+.radar-target > .link-row { margin: auto 0 0; padding-top: 5px; justify-content: space-between; }
+@media (prefers-reduced-motion: reduce) {
+  .button, .sidebar nav a, input, select, select::picker(select), textarea { transition: none; }
+  .nav-progress { animation: none; opacity: 1; }
+}

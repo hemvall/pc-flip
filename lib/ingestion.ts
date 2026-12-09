@@ -4,7 +4,7 @@ import { normalizeListing } from './providers';
 import { euroAmounts } from './negotiation';
 
 export type Candidate = { title: string; url: string; category: Category; ask: number; city?: string; description?: string; coordinates?: Coordinates; published?: string; image?: string; shipping?: number };
-export type Origin = 'manual' | 'alert' | 'capture' | 'provider';
+export type Origin = 'manual' | 'alert' | 'capture' | 'provider' | 'promotion';
 
 export function ingestListings(workspace: Workspace, entries: Candidate[], origin: Origin, at: string, searchId?: string) {
   const index = new Map(workspace.listings.map(l => [normalizeListing(l.url).key, l]));
@@ -17,7 +17,7 @@ export function ingestListings(workspace: Workspace, entries: Candidate[], origi
     if (existing) {
       if (searchId && !existing.searchIds?.includes(searchId)) existing.searchIds = [...(existing.searchIds ?? []), searchId];
       const purchased = existing.negotiation?.stage === 'purchased' || workspace.parts.some(p => p.listingId === existing.id);
-      if ((origin === 'provider' || origin === 'alert') && !purchased && entry.ask !== existing.ask
+      if ((origin === 'provider' || origin === 'alert' || origin === 'promotion') && !purchased && entry.ask !== existing.ask
         && (!existing.seenAt || Date.parse(at) > Date.parse(existing.seenAt))) {
         const previous = existing.priceHistory ?? [{ cents: existing.ask, at: existing.seenAt ?? at }];
         existing.priceHistory = [...previous, { cents: entry.ask, at }].slice(-30);

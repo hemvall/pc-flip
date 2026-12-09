@@ -83,7 +83,13 @@ test('import, compare, draft, purchase, assemble, sell and isolate workspace', a
 
 test('save and edit a manual marketplace search with an explicit provider link', async ({ page }) => {
   await signup(page, 'watch-' + Date.now() + '@example.test');
-  await page.goto('/bons-plans');
+  await page.getByRole('link', { name: 'Bons plans', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Radar d’achat' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pièces à surveiller' })).toBeVisible();
+  const report = await page.request.get('/api/exports/opportunites');
+  expect(report.ok()).toBe(true);
+  expect(report.headers()['content-type']).toContain('text/csv');
+  await page.screenshot({ path: test.info().outputPath('radar.png'), fullPage: false, animations: 'disabled' });
   await page.getByLabel('Composant recherché').fill('RTX 3060 12 Go');
   await page.getByLabel('Budget livraison comprise (€)').fill('150');
   await page.getByRole('button', { name: 'Suivre cette recherche' }).click();
