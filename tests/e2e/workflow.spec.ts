@@ -179,4 +179,5 @@ test('start each PC empty and save its workshop independently', async ({ page })
   await page.goto(firstUrl);
   await expect(page.getByLabel('Choisir un composant')).toHaveValue('my-gpu');
   await expect(page.locator('.builder-canvas canvas')).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('atelier-pc.png'), fullPage: 
+  await page.screenshot({ path: test.info().outputPath('atelier-pc.png'), fullPage: true });
+});
