@@ -194,3 +194,11 @@ details > summary { font-weight: 650 }
   box-shadow: 0 0 16px #ff9aab4a;
 }
 @media (max-width: 730px) { .dashboard-view .dashboard-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.opportunity-card { display: grid; grid-template-columns: minmax(0, 2fr) minmax(72px, .7fr) minmax(115px, 1fr) auto; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); }
+.opportunity-card small { display: block; }
+.opportunity-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+@media (max-width: 860px) {
+  .opportunity-card { grid-template-columns: 1fr 1fr; }
+  .opportunity-card > :first-child, .opportunity-actions { grid-column: 1 / -1; }
+}

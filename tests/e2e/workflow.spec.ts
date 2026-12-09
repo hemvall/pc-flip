@@ -20,22 +20,36 @@ test('import, compare, draft, purchase, assemble, sell and isolate workspace', a
   await page.getByRole('link', { name: 'GPU de test' }).click();
   await expect(page.getByRole('heading', { name: 'GPU de test' })).toBeVisible();
   const dealUrl = page.url();
-  await page.screenshot({ path: test.info().outputPath('opportunite.png'), fullPage: true, animations: 'disabled' });
+
   await page.getByLabel('URL du comparable').fill('https://example.test/comparable');
   await page.getByLabel('Prix (€)', { exact: true }).fill('160');
   await page.getByLabel('Vente constatée').check();
   await page.getByRole('button', { name: 'Ajouter un comparable' }).click();
   await expect(page.getByRole('link', { name: 'Vente déclarée' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('opportunite.png'), fullPage: true, animations: 'disabled' });
   await page.getByRole('link', { name: 'Ouvrir la négociation' }).click();
+  await page.getByText('Budget, vendeur et relance', { exact: true }).click();
   await page.getByLabel('Budget maximum (€)').fill('80');
   await page.getByRole('button', { name: 'Enregistrer le budget' }).click();
   await expect(page.getByRole('status')).toContainText('Enregistré.');
   await page.getByRole('button', { name: 'Préparer un brouillon' }).click();
   await expect(page.getByLabel('Modifier le brouillon')).toHaveValue(/80,00\s*€/);
-  await page.getByLabel('Message', { exact: true }).fill('Bonjour, le composant est disponible.');
+  await page.getByLabel('Message', { exact: true }).fill('Bonjour, je peux faire 90 €.');
   await page.getByRole('button', { name: 'Consigner le message' }).click();
-  await expect(page.getByText('Bonjour, le composant est disponible.')).toBeVisible();
-  await page.goto(dealUrl);
+  await expect(page.locator('article.message').getByText('Bonjour, je peux faire 90 €.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Dernier prix détecté')).toBeVisible();
+  await page.getByRole('button', { name: 'Préparer un brouillon' }).click();
+  await expect(page.getByLabel('Modifier le brouillon')).toHaveCount(2);
+  await expect(page.getByLabel('Modifier le brouillon').first()).toHaveValue(/80,00\s*€/);
+  await page.getByLabel('Prix convenu (€)').fill('90');
+  await page.getByRole('button', { name: 'Consigner l’accord' }).click();
+  await expect(page.getByText('Fixez un plafond et vérifiez que le prix convenu le respecte.')).toBeVisible();
+  await page.getByLabel('Prix convenu (€)').fill('80');
+  await page.getByRole('button', { name: 'Consigner l’accord' }).click();
+  await expect(page.getByText('Prix convenu', { exact: true })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('negociation.png'), fullPage: true, animations: 'disabled' });
+  await page.getByRole('link', { name: 'Enregistrer l’achat' }).click();
+  await expect(page.getByLabel('Prix payé (€)')).toHaveValue('80.00');
   await page.getByRole('button', { name: 'Enregistrer l’achat' }).click();
   await expect(page.getByRole('link', { name: 'Voir l’inventaire' })).toBeVisible();
   await page.goto('/configurations');
@@ -50,7 +64,7 @@ test('import, compare, draft, purchase, assemble, sell and isolate workspace', a
   await page.getByLabel('Prix de vente (€)').fill('250');
   await page.getByLabel('Frais de vente (€)').fill('5');
   await page.getByRole('button', { name: 'Enregistrer la vente' }).click();
-  await expect(page.getByText(/125,00\s*€/)).toBeVisible();
+  await expect(page.getByText(/145,00\s*€/)).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Tour de test' })).toBeVisible();
 
@@ -65,4 +79,18 @@ test('import, compare, draft, purchase, assemble, sell and isolate workspace', a
     await other.goto(dealUrl);
     await expect(other.getByRole('heading', { name: 'GPU de test' })).toHaveCount(0);
   } finally { await context.close(); }
+});
+
+test('save and edit a manual marketplace search with an explicit provider link', async ({ page }) => {
+  await signup(page, 'watch-' + Date.now() + '@example.test');
+  await page.goto('/bons-plans');
+  await page.getByLabel('Composant recherché').fill('RTX 3060 12 Go');
+  await page.getByLabel('Budget livraison comprise (€)').fill('150');
+  await page.getByRole('button', { name: 'Suivre cette recherche' }).click();
+  await expect(page.getByRole('link', { name: 'Ouvrir chez Leboncoin' })).toHaveAttribute('href', /leboncoin\.fr\/recherche/);
+  await page.getByText('Modifier la recherche', { exact: true }).click();
+  await page.getByLabel('Budget livraison comprise (€)').last().fill('145');
+  await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
+  await expect(page.getByText(/145,00\s*€ max/)).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('sources.png'), fullPage: true, animations: 'disabled' });
 });

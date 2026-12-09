@@ -34,7 +34,7 @@ describe('valuation and bookkeeping', () => {
       { url: 'https://example.com/2', cents: 20000, sold: true },
       { url: 'https://example.com/3', cents: 60000, sold: false },
     ];
-    expect(assess({ ...listing, budget: 10000, quotes, ai: { estimate: 40000, model: 'RTX', risks: [], missing: [] } })).toMatchObject({ value: 15000, ceiling: 10000, offer: 10000, margin: 0, score: 50 });
+    expect(assess({ ...listing, budget: 10000, quotes, ai: { estimate: 40000, model: 'RTX', risks: [], missing: [] } })).toMatchObject({ value: 15000, ceiling: 10000, offer: 10000, margin: 0, confidence: 'faible', score: 49 });
   });
   it('excludes sold hardware from tied-up capital and subtracts all sale costs', () => {
     const workspace = emptyWorkspace();

@@ -1,15 +1,46 @@
 import Link from 'next/link';
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, ExternalLink, Plus, Search, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ExternalLink, Search, Sparkles } from 'lucide-react';
 import { aiEnabled } from '@/lib/ai';
+import { identifyHardware } from '@/lib/components-id';
 import { assess, categories, euro, moneyInput, today, type Listing, type Provider, type Workspace } from '@/lib/domain';
+import { gmailConfigured } from '@/lib/gmail-alerts';
+import { watchProviders } from '@/lib/marketplace-connectors';
+import { stageOf } from '@/lib/negotiation';
+import { latestPriceDrop, withMarketComparables } from '@/lib/pricing';
 import { adapters, providerNames, type Search as Filters } from '@/lib/providers';
-import { CopyDraft, Form } from './form';
+import { Form } from './form';
 import { Button } from './ui/button';
 import { CategoryField, Empty, Field, Heading, longDate, Panel } from './view';
+import { sourceHealth } from './watch';
 
 const providers = Object.keys(providerNames) as Provider[];
 const sourceLink = (url: string, label: string) => <a className="text-link" href={url} target="_blank" rel="noreferrer">{label} <ExternalLink size={14} /></a>;
-const back = (href: string, label: string) => <Link className="text-link back" href={href}><ArrowLeft size={15} />{label}</Link>;
+const views = { recent: 'Nouvelles annonces', best: 'Meilleures affaires', drops: 'Baisses de prix', risk: 'Risque faible', potential: 'Potentiel élevé', saved: 'Enregistrées', contacted: 'Contactées', ignored: 'Ignorées' };
+
+function ImportCards({ workspace, searchId }: { workspace: Workspace; searchId: string }) {
+  return <>
+    {aiEnabled() && <Panel title="Import rapide" description="Collez le texte d’une annonce ou d’une alerte avec les liens et les prix. PC Flip remplit les champs.">
+      <Form action="quickImport" label="Importer automatiquement">
+        <label>Annonce ou alerte<textarea name="text" rows={5} required maxLength={10000} /></label>
+        <div className="fields"><label>Origine<select name="origin"><option value="manual">Texte copié</option><option value="alert">Alerte officielle</option><option value="capture">Sélection de l’extension</option></select></label>
+        <label>Associer à une recherche<select name="watch" defaultValue={searchId}><option value="">Aucune</option>{workspace.watches?.map(w => <option value={w.id} key={w.id}>{w.term} · {providerNames[w.provider ?? 'ebay']}</option>)}</select></label></div>
+      </Form>
+    </Panel>}
+    <Panel title="Importer une annonce" description="Pour une annonce sans texte à copier, renseignez le lien et les informations essentielles.">
+      <Form action="import" label="Enregistrer l’annonce"><div className="fields">
+        <Field label="URL de l’annonce" name="url" type="url" required />
+        <Field label="Titre" name="title" required />
+        <CategoryField /><Field label="Prix demandé (€)" name="ask" type="number" required />
+        <Field label="Ville" name="city" /><Field label="Date de publication" name="published" type="date" />
+        <Field label="URL de la photo" name="image" type="url" />
+        <details className="wide"><summary>Coordonnées approximatives (facultatif)</summary><div className="fields">
+          <Field label="Latitude" name="latitude" placeholder="48.8566" /><Field label="Longitude" name="longitude" placeholder="2.3522" />
+        </div></details>
+        <label className="wide">Description<textarea name="description" rows={3} /></label>
+      </div></Form>
+    </Panel>
+  </>;
+}
 
 export function Opportunities({ workspace, query }: { workspace: Workspace; query: Record<string, string | string[] | undefined> }) {
   const filter = (key: string) => typeof query[key] === 'string' ? query[key] as string : '';
@@ -21,30 +52,36 @@ export function Opportunities({ workspace, query }: { workspace: Workspace; quer
   const km = Number(filter('km').replace(',', '.'));
   const radiusRequested = Boolean(filter('km') || filter('lat') || filter('lon'));
   const radius = filter('lat') && filter('lon') && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && km > 0 && km <= 20000
-    ? { center: { latitude, longitude }, km }
-    : undefined;
+    ? { center: { latitude, longitude }, km } : undefined;
   const search: Filters = { term: filter('q'), category, city: filter('ville'), max: max > 0 ? Math.round(max * 100) : undefined, radius };
-  const rows = (provider ? [provider] : providers).flatMap(p => adapters[p].search(workspace.listings, search)).sort((a, b) => workspace.listings.indexOf(a) - workspace.listings.indexOf(b));
+  const view = filter('vue') || 'recent';
+  const searchId = filter('veille');
+  const purchased = new Set(workspace.parts.flatMap(p => p.listingId ? [p.listingId] : []));
+  const rows = (provider ? [provider] : providers).flatMap(p => adapters[p].search(workspace.listings, search))
+    .filter(l => (!searchId || l.searchIds?.includes(searchId)) && (view === 'ignored' ? l.disposition === 'ignored' : l.disposition !== 'ignored'))
+    .map(listing => ({ listing, result: assess(withMarketComparables(listing, workspace.listings)) }))
+    .filter(({ listing, result }) => {
+      if (view === 'saved') return listing.disposition === 'saved';
+      if (view === 'contacted') return !purchased.has(listing.id) && ['contacted', 'waiting', 'negotiating', 'agreement'].includes(stageOf(listing));
+      if (view === 'drops') return latestPriceDrop(listing) > 0;
+      if (view === 'best') return !purchased.has(listing.id) && (result.score ?? 0) >= 55 && (result.resaleMargin ?? 0) > 0;
+      if (view === 'risk') return !purchased.has(listing.id) && result.risks === 0 && ['moyenne', 'élevée'].includes(result.confidence) && (listing.ai?.missing.length ?? 1) === 0;
+      if (view === 'potential') return !purchased.has(listing.id) && (result.resaleMargin ?? 0) >= 2000;
+      return true;
+    })
+    .sort((a, b) => view === 'best' ? (b.result.score ?? 0) - (a.result.score ?? 0) :
+      view === 'potential' ? (b.result.resaleMargin ?? 0) - (a.result.resaleMargin ?? 0) :
+      view === 'drops' ? latestPriceDrop(b.listing) - latestPriceDrop(a.listing) :
+      (b.listing.published || b.listing.seenAt || '').localeCompare(a.listing.published || a.listing.seenAt || ''));
   return <>
-    <Heading title="Opportunités" description="Centralisez vos annonces et estimez votre marge avant d’acheter." />
-    {filter('import') === '1' && aiEnabled() && <Panel title="Import rapide" description="Collez le texte d’une annonce ou d’une alerte avec les liens et les prix. PC Flip remplit les champs.">
-      <Form action="quickImport" label="Importer automatiquement"><label>Annonce ou alerte<textarea name="text" rows={5} required maxLength={10000} /></label></Form>
-    </Panel>}
-    {filter('import') === '1' ? <Panel title="Importer une annonce" description="Pour une annonce sans texte à copier, renseignez le lien et les informations essentielles.">
-      <Form action="import" label="Enregistrer l’annonce"><div className="fields">
-        <Field label="URL de l’annonce" name="url" type="url" required autoFocus />
-        <Field label="Titre" name="title" required />
-        <CategoryField /><Field label="Prix demandé (€)" name="ask" type="number" required />
-        <Field label="Ville" name="city" /><Field label="Date de publication" name="published" type="date" />
-        <Field label="URL de la photo" name="image" type="url" />
-        <details className="wide"><summary>Coordonnées approximatives (facultatif)</summary><div className="fields">
-          <Field label="Latitude" name="latitude" placeholder="48.8566" /><Field label="Longitude" name="longitude" placeholder="2.3522" />
-        </div></details>
-        <label className="wide">Description<textarea name="description" rows={3} /></label>
-      </div></Form>
-    </Panel> : null}
-    <Panel title="Annonces enregistrées" description="Leboncoin et Facebook Marketplace · import manuel">
+    <Heading title="Opportunités" description="Comparez le coût réel et le potentiel de revente avant de contacter le vendeur.">
+      <Button asChild variant="outline"><Link href="/bons-plans">Gérer la veille <ArrowUpRight size={14} /></Link></Button>
+    </Heading>
+    {filter('import') === '1' && <ImportCards workspace={workspace} searchId={searchId} />}
+    <Panel title="Annonces enregistrées" description="Ce filtre s’applique aux annonces déjà collectées. Configurez la recherche chez les fournisseurs dans Bons plans.">
       <form className="filters" action="/opportunites">
+        {searchId && <input type="hidden" name="veille" value={searchId} />}
+        <label>Vue<select name="vue" defaultValue={view}>{Object.entries(views).map(([v, name]) => <option value={v} key={v}>{name}</option>)}</select></label>
         <Field label="Rechercher" name="q" value={filter('q')} autoFocus={filter('recherche') === '1'} placeholder="Modèle, référence…" />
         <label>Source<select name="source" defaultValue={provider ?? ''}><option value="">Toutes</option>{providers.map(p => <option value={p} key={p}>{providerNames[p]}</option>)}</select></label>
         <label>Catégorie<select name="categorie" defaultValue={category ?? ''}><option value="">Toutes</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
@@ -57,88 +94,93 @@ export function Opportunities({ workspace, query }: { workspace: Workspace; quer
           <p>Les annonces renseignées avec des coordonnées apparaissent dans cette recherche.</p>
         </div></details>
       </form>
-      {radiusRequested && !radius && <p className='error' role='alert'>Renseignez le centre et un rayon valide.</p>}
-      {rows.length ? <div className="table-scroll"><table><thead><tr><th>Annonce</th><th>Source</th><th>Prix demandé</th><th>Marge estimée</th><th>Score</th></tr></thead><tbody>
-        {rows.map(l => { const result = assess(l); return <tr key={l.id}><td><Link href={'/opportunites/' + l.id}>{l.title} <ArrowUpRight size={13} /></Link><small>{[l.category, l.city].filter(Boolean).join(' · ')}</small></td><td>{providerNames[l.provider]}</td><td>{euro(l.ask)}</td><td>{result.margin === null ? '—' : euro(result.margin)}</td><td>{result.score ?? '—'}</td></tr>; })}
-      </tbody></table></div> : <Empty title={workspace.listings.length ? 'Aucun résultat' : 'Aucune annonce enregistrée'} text={workspace.listings.length ? 'Ajustez les filtres de recherche.' : 'Importez une annonce pour calculer son potentiel.'} href={workspace.listings.length ? '/opportunites' : '/opportunites?import=1'} label={workspace.listings.length ? 'Effacer les filtres' : 'Importer une annonce'} />}
+      {radiusRequested && !radius && <p className="error" role="alert">Renseignez le centre et un rayon valide.</p>}
+      {rows.length ? <div className="stack">{rows.map(({ listing: l, result }) => <article className="opportunity-card" key={l.id}>
+        <div className="stack"><Link className="text-link" href={'/opportunites/' + l.id}>{l.title} <ArrowUpRight size={14} /></Link>
+          <small>{[providerNames[l.provider], l.city, purchased.has(l.id) ? 'Achetée' : l.category].filter(Boolean).join(' · ')}</small>
+          {latestPriceDrop(l) > 0 && <small className="success">Baisse de {euro(latestPriceDrop(l))}</small>}
+        </div>
+        <div><strong>{euro(l.ask)}</strong><small>Prix vendeur</small></div>
+        <div><strong>{result.resaleMargin === null ? '—' : euro(result.resaleMargin)}</strong><small>Marge nette estimée · confiance {result.confidence}</small></div>
+        <div className="opportunity-actions">
+          <Button asChild variant="outline"><Link href={'/negociations/' + l.id}>Négocier</Link></Button>
+          <Form action="disposition" id={l.id} compact label={l.disposition === 'saved' ? 'Retirer des favoris' : l.disposition === 'ignored' ? 'Réafficher' : 'Enregistrer'}>
+            <input type="hidden" name="value" value={l.disposition ? 'active' : 'saved'} />
+          </Form>
+        </div>
+      </article>)}</div> : <Empty title={workspace.listings.length ? 'Aucun résultat' : 'Aucune annonce enregistrée'} text={workspace.listings.length ? 'Ajustez les filtres de recherche.' : 'Configurez une veille ou importez une annonce.'} href={workspace.listings.length ? '/opportunites' : '/bons-plans'} label={workspace.listings.length ? 'Effacer les filtres' : 'Configurer la veille'} />}
     </Panel>
   </>;
 }
 
 export function Deal({ listing, bought }: { listing: Listing; bought: boolean }) {
   const assessment = assess(listing);
+  const hardware = identifyHardware(listing.title, listing.description);
   return <>
-    {back('/opportunites', 'Opportunités')}
+    <Link className="text-link back" href="/opportunites"><ArrowLeft size={15} />Opportunités</Link>
     <Heading title={listing.title} description={[listing.category, providerNames[listing.provider], listing.city, listing.published && longDate(listing.published)].filter(Boolean).join(' · ')}>
       <Button asChild variant="outline"><Link href={'/negociations/' + listing.id}>Ouvrir la négociation <ArrowUpRight size={15} /></Link></Button>
     </Heading>
     <div className="stats">
-      {[['Prix demandé', euro(listing.ask)], ['Valeur estimée', assessment.value === null ? '—' : euro(assessment.value)], ['Marge potentielle', assessment.margin === null ? '—' : euro(assessment.margin)], ['Score', assessment.score === null ? '—' : assessment.score + '/100']].map(([label, value]) => <article className="stat" key={label}><span>{label}</span><strong>{value}</strong></article>)}
+      {[['Prix demandé', euro(listing.ask)], ['Valeur estimée', assessment.value === null ? '—' : euro(assessment.value)], ['Marge nette estimée', assessment.resaleMargin === null ? '—' : euro(assessment.resaleMargin)], ['Score', assessment.score === null ? '—' : assessment.score + '/100']].map(([label, value]) => <article className="stat" key={label}><span>{label}</span><strong>{value}</strong></article>)}
     </div>
     <div className="dashboard-grid">
-      <Panel title="Analyse de l’annonce" description={assessment.source}>
+      <Panel title="Analyse de l’annonce" description={assessment.source + ' · confiance ' + assessment.confidence}>
+        {hardware.label && <p className="analysis-note"><strong>{hardware.label}</strong>{hardware.details && ' · ' + hardware.details}</p>}
         {listing.description && <p className="preserve">{listing.description}</p>}
         <div className="link-row">{sourceLink(listing.url, 'Voir l’annonce')}{listing.image && sourceLink(listing.image, 'Voir la photo')}</div>
         <div className="stack">
-          <div className="mini-row"><span>Offre suggérée</span><b>{euro(assessment.offer)}</b></div>
+          <div className="mini-row"><span>Prix cible</span><b>{assessment.ceiling === null ? 'Plafond à fixer' : euro(assessment.offer)}</b></div>
           <div className="mini-row"><span>Plafond recommandé</span><b>{assessment.ceiling === null ? '—' : euro(assessment.ceiling)}</b></div>
+          <div className="mini-row"><span>Livraison et déplacement</span><b>{euro(assessment.buyCosts)}</b></div>
+          <div className="mini-row"><span>Marge avant frais de revente</span><b>{assessment.margin === null ? '—' : euro(assessment.margin)}</b></div>
+          <div className="mini-row"><span>Demande</span><span>{assessment.demand}</span></div>
         </div>
         {listing.ai && <div className="analysis-note"><b>{listing.ai.model}</b><h3>Risques techniques</h3><ul>{listing.ai.risks.map((v, i) => <li key={i}>{v}</li>)}</ul><h3>Informations à vérifier</h3><ul>{listing.ai.missing.map((v, i) => <li key={i}>{v}</li>)}</ul></div>}
-        {aiEnabled() ? <Form action="analyze" id={listing.id} compact label="Analyser avec l’IA" /> : <p className="muted"><Sparkles size={14} /> Assistant IA non configuré.</p>}
+        <div className="link-row">
+          {!bought && <Form action="disposition" id={listing.id} compact label={listing.disposition === 'ignored' ? 'Réafficher' : 'Ignorer'}><input type="hidden" name="value" value={listing.disposition === 'ignored' ? 'active' : 'ignored'} /></Form>}
+          {aiEnabled() ? <Form action="analyze" id={listing.id} compact label="Analyser avec l’IA" /> : <p className="muted"><Sparkles size={14} /> Assistant IA non configuré.</p>}
+        </div>
       </Panel>
-      <Panel title="Enregistrer l’achat" description="Ajoutez le composant à votre inventaire.">
+      <div id="achat"><Panel title="Enregistrer l’achat" description="Enregistrez le total réellement payé pour ajouter le composant à l’inventaire.">
         {bought ? <Button asChild variant="outline"><Link href="/inventaire">Voir l’inventaire</Link></Button> : <Form action="purchase" id={listing.id} label="Enregistrer l’achat">
-          <Field label="Prix payé (€)" name="cost" type="number" value={moneyInput(listing.ask)} required />
-          <Field label="Date d’achat" name="date" type="date" value={today()} required /><Field label="Vendeur ou source" name="source" /><Field label="État déclaré" name="condition" />
+          <Field label="Prix payé (€)" name="cost" type="number" value={moneyInput((listing.negotiation?.agreed ?? listing.ask) + assessment.buyCosts)} required />
+          <Field label="Date d’achat" name="date" type="date" value={today()} required /><Field label="Vendeur ou source" name="source" value={listing.negotiation?.seller} /><Field label="État déclaré" name="condition" />
         </Form>}
-      </Panel>
+      </Panel></div>
     </div>
-    <Panel title="Comparables" description="Documentez les prix affichés ou les ventes constatées avec un lien. La valeur reprend la médiane des ventes déclarées lorsqu’elles existent.">
-      {listing.quotes.map(q => <div key={q.url} className="mini-row">{sourceLink(q.url, q.sold ? 'Vente déclarée' : 'Prix affiché déclaré')}<b>{euro(q.cents)}</b></div>)}
+    <Panel title="Estimation et frais" description="Le plafond réserve 20 % de la valeur estimée et déduit vos frais. Les prix affichés sont des indices. Le score est plafonné quand les données sont faibles.">
+      <Form action="pricing" id={listing.id} label="Recalculer"><div className="fields">
+        <Field label="Livraison (€)" name="shipping" type="number" value={moneyInput(listing.costs?.shipping ?? null)} />
+        <Field label="Déplacement (€)" name="travel" type="number" value={moneyInput(listing.costs?.travel ?? null)} />
+        <Field label="Frais de revente (€)" name="resale" type="number" value={moneyInput(listing.costs?.resale ?? null)} />
+        <Field label="Hypothèse de revente (€)" name="assumedValue" type="number" value={moneyInput(listing.costs?.assumedValue ?? null)} />
+      </div></Form>
+      {listing.priceHistory && listing.priceHistory.length > 1 && <details><summary>Historique des prix</summary>{listing.priceHistory.map((price, i) => <div className="mini-row" key={i}><span>{longDate(price.at)}</span><strong>{euro(price.cents)}</strong></div>)}</details>}
+    </Panel>
+    <Panel title="Comparables" description="Les annonces actives proches sont rapprochées automatiquement. Vous pouvez ajouter un prix affiché ou une vente constatée.">
+      {listing.quotes.map(q => <div key={q.url} className="mini-row">{sourceLink(q.url, q.provenance === 'verified-sale' ? 'Vente vérifiée' : q.sold ? 'Vente déclarée' : q.provenance === 'active' ? 'Comparaison active' : 'Prix affiché déclaré')}<b>{euro(q.cents)}</b></div>)}
       <Form action="quote" id={listing.id} label="Ajouter un comparable"><div className="fields"><Field label="URL du comparable" name="url" type="url" required /><Field label="Prix (€)" name="price" type="number" required /></div><label className="check"><input type="checkbox" name="sold" /> Vente constatée</label></Form>
     </Panel>
   </>;
 }
 
-export function Inbox({ workspace, listing }: { workspace: Workspace; listing?: Listing }) {
-  const rows = workspace.listings;
-  return <>
-    <Heading title="Négociations" description="Préparez vos offres et conservez l’historique des échanges." />
-    <div className="inbox">
-      <Panel title="Conversations">{rows.length ? rows.map(l => <Link key={l.id} aria-current={l.id === listing?.id ? 'page' : undefined} className="thread" href={'/negociations/' + l.id}><strong>{l.title}</strong><small>{providerNames[l.provider]} · {l.messages.length} entrée(s)</small></Link>) : <Empty title="Aucune conversation" text="Importez une annonce pour préparer un message." href="/opportunites?import=1" label="Importer" />}</Panel>
-      {listing ? <div className="stack">
-        <Panel title={listing.title} description="Le brouillon reste ici. Ouvrez l’annonce pour contacter le vendeur.">
-          <div className="link-row">{sourceLink(listing.url, 'Ouvrir l’annonce du vendeur')}<Link className="text-link" href={'/opportunites/' + listing.id}>Voir l’analyse <ArrowUpRight size={14} /></Link></div>
-          <Form action="budget" id={listing.id} label="Enregistrer le budget"><Field label="Budget maximum (€)" name="budget" type="number" value={moneyInput(listing.budget)} /></Form>
-          {listing.next && <p className="analysis-note">{listing.next}</p>}
-          {listing.flags?.length ? <ul className="flags">{listing.flags.map((flag, index) => <li key={index}>{flag}</li>)}</ul> : null}
-          <div className="link-row"><Form action="draft" id={listing.id} compact label="Préparer un brouillon" />{aiEnabled() && <Form action="aiDraft" id={listing.id} compact label="Proposer avec l’IA" />}</div>
-        </Panel>
-        <Panel title="Historique">
-          {!listing.messages.length && <p>Aucun échange consigné.</p>}
-          <div className="stack">{[...listing.messages].reverse().map((message, index) => <article className="message" key={message.at + index}>
-            <strong>{message.kind === 'draft' ? 'Brouillon' : message.kind === 'seller' ? 'Réponse du vendeur' : 'Message consigné manuellement'}</strong>
-            {message.kind === 'draft' ? <>
-              <Form action="message" id={listing.id} label="Enregistrer la version modifiée" compact><input type="hidden" name="kind" value="draft" /><textarea aria-label="Modifier le brouillon" name="text" defaultValue={message.text} rows={4} required /></Form>
-              <CopyDraft text={message.text} />
-            </> : <p className="preserve">{message.text}</p>}
-          </article>)}</div>
-          <Form action="message" id={listing.id} label="Consigner le message">
-            <label>Type de message<select name="kind"><option value="seller">Réponse du vendeur</option><option value="recorded">Mon message consigné</option></select></label>
-            <label>Message<textarea name="text" rows={3} required /></label>
-          </Form>
-        </Panel>
-      </div> : <Panel title="Sélectionnez une conversation"><Empty title="Vos messages et brouillons" text="Ouvrez une annonce dans la colonne de gauche." /></Panel>}
-    </div>
-  </>;
-}
-
-export function Settings({ email }: { email: string }) {
+export function Settings({ email, workspace }: { email: string; workspace: Workspace }) {
   return <>
     <Heading title="Paramètres" description="Gérez votre espace de travail et consultez l’état des intégrations." />
     <Panel title="Compte"><p>{email}</p></Panel>
-    <Panel title="Sources et synchronisation"><div className="stack">{providers.map(p => <div key={p} className="mini-row"><strong>{providerNames[p]}</strong><span>{adapters[p].status}</span></div>)}</div></Panel>
-    <Panel title="Assistant IA" description={aiEnabled() ? 'Configuration serveur détectée.' : 'Non configuré. Renseignez GROQ_API_KEY sur le serveur.'}><p>L’IA utilise les détails de l’annonce et l’historique récent pour préparer des recommandations et des brouillons.</p></Panel>
-    <Panel title="Raccourcis"><div className="mini-row"><span><Plus size={15} /> Importer une annonce</span><kbd>N</kbd></div><div className="mini-row"><span><ArrowDownRight size={15} /> Rechercher</span><kbd>/</kbd></div></Panel>
+    <Panel title="Sources et synchronisation" description="Les identifiants se règlent côté serveur. Les recherches sont activées dans Bons plans.">
+      {watchProviders.map(provider => <div className="mini-row" key={provider}><strong>{providerNames[provider]}</strong><span>{sourceHealth(workspace, provider)}</span></div>)}
+      <div className="mini-row"><strong>Alertes Gmail Leboncoin</strong><span>{gmailConfigured(email) ? workspace.mailbox?.error ? 'Erreur de synchronisation' : workspace.mailbox?.checked ? 'Connecté' : 'Configuré · synchronisation à tester' : 'Configuration requise'}</span></div>
+      {gmailConfigured(email) && <Form action="mailSync" label="Tester la boîte d’alertes" compact />}
+      <details><summary>Configurer un accès</summary><ul className="flags">
+        <li>eBay Browse API : EBAY_CLIENT_ID et EBAY_CLIENT_SECRET.</li>
+        <li>Leboncoin ou Facebook : flux HTTPS dûment autorisé configuré par l’administrateur.</li>
+        <li>Gmail : autorisation OAuth en lecture seule et libellé réservé aux notifications de recherche Leboncoin.</li>
+      </ul></details>
+      <Link className="text-link" href="/bons-plans">Gérer les recherches <ArrowUpRight size={14} /></Link>
+    </Panel>
+    <Panel title="Assistant IA" description={aiEnabled() ? 'Configuration serveur détectée.' : 'Non configuré. Renseignez GROQ_API_KEY sur le serveur.'}><p>Groq prépare l’analyse et les brouillons à partir des informations que vous importez.</p></Panel>
+    <Panel title="Raccourcis"><div className="mini-row"><span>Importer une annonce</span><kbd>N</kbd></div><div className="mini-row"><span>Rechercher</span><kbd>/</kbd></div></Panel>
   </>;
 }

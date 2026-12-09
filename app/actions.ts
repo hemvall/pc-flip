@@ -13,6 +13,11 @@ import { normalizeListing, webUrl } from '@/lib/providers';
 import { sessions, users } from '@/lib/schema';
 import { readWorkspace, updateWorkspace } from '@/lib/workspace';
 import { refreshWatches, removeWatch } from '@/lib/watch';
+import { watchProviders, filterCandidates } from '@/lib/marketplace-connectors';
+import { confirmExtractedPrices, ingestListings } from '@/lib/ingestion';
+import { gmailConfigured, syncMailbox } from '@/lib/gmail-alerts';
+import { withMarketComparables } from '@/lib/pricing';
+import { addDays, allowsDraft, draftOpening, isClosed, replyPlan, stageOf, stages, transition } from '@/lib/negotiation';
 
 export type State = { error?: string; ok?: string };
 class InputError extends Error {}
@@ -90,50 +95,82 @@ export async function mutate(_: State, form: FormData): Promise<State> {
     if (action === 'saveWatch') {
       const term = required('term', 100);
       const max = money('max');
+      const min = field('min') ? money('min') : undefined;
+      const provider = z.enum(watchProviders).parse(field('provider') || 'ebay');
+      const days = field('days') ? z.coerce.number().int().min(1).max(90).parse(field('days')) : undefined;
+      const city = optional('city', 100);
+      const coordinate = (name: string, limit: number) => z.coerce.number().min(-limit).max(limit).parse(required(name, 20).replace(',', '.'));
+      const radius = field('radius') ? {
+        km: z.coerce.number().min(1).max(300).parse(field('radius')),
+        center: { latitude: coordinate('latitude', 90), longitude: coordinate('longitude', 180) },
+      } : undefined;
+      if (radius && provider === 'ebay') throw new InputError('Le rayon nécessite une source avec des coordonnées. Utilisez la ville pour eBay.');
+      if (min !== undefined && min > max) throw new InputError('Le prix minimum dépasse le budget.');
       if (max < 100) throw new InputError('Le budget doit être d’au moins 1 €.');
       await updateWorkspace(user.id, data => {
         const watches = data.watches ??= [];
-        if (watches.length >= 3) throw new InputError('Vous pouvez suivre jusqu’à trois recherches.');
-        if (watches.some(w => w.term.toLocaleLowerCase('fr') === term.toLocaleLowerCase('fr') && w.max === max)) throw new InputError('Cette recherche est déjà suivie.');
-        watches.push({ id: randomUUID(), term, category: category(), max, results: [] });
+        const previous = id ? watches.find(w => w.id === id) : undefined;
+        if (id && !previous) throw new InputError('Recherche introuvable.');
+        if (!previous && watches.length >= 8) throw new InputError('Vous pouvez suivre jusqu’à huit recherches.');
+        if (watches.some(w => w.id !== id && (w.provider ?? 'ebay') === provider && w.term.toLocaleLowerCase('fr') === term.toLocaleLowerCase('fr') && w.max === max)) throw new InputError('Cette recherche est déjà suivie.');
+        const fields = { term, category: category(), max, min, provider, city, days, radius };
+        if (previous) Object.assign(previous, fields, { checked: undefined, attempted: undefined, error: false, results: [] });
+        else watches.push({ id: randomUUID(), ...fields, results: [] });
       });
       await refreshWatches(user.id);
     } else if (action === 'refreshWatches') {
       await refreshWatches(user.id);
     } else if (action === 'removeWatch') {
       await removeWatch(user.id, id);
+    } else if (action === 'mailSync') {
+      if (!gmailConfigured(user.email)) throw new InputError('Boîte d’alertes non configurée.');
+      await syncMailbox(user.id, user.email);
+      const state = await readWorkspace(user.id);
+      if (state.mailbox?.error) throw new InputError('Synchronisation partielle ou indisponible. Réessayez dans une minute.');
     } else if (action === 'quickImport') {
       const text = required('text', 10000);
-      const extracted = await extractListings(text);
+      const extracted = confirmExtractedPrices(await extractListings(text), text);
+      const origin = z.enum(['manual', 'alert', 'capture']).parse(field('origin') || 'manual');
       let imported = 0;
+      let updated = 0;
       await updateWorkspace(user.id, data => {
-        for (const entry of extracted) {
-          let link: ReturnType<typeof normalizeListing>;
-          try { link = normalizeListing(entry.url); } catch { continue; }
-          const explicitPrices = [...text.matchAll(/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:€|EUR)/gi)];
-          if (!explicitPrices.some(match => Math.round(Number(match[1].replace(',', '.')) * 100) === entry.ask)) continue;
-          if (data.listings.some(l => normalizeListing(l.url).key === link.key)) continue;
-          data.listings.unshift({ ...entry, id: randomUUID(), url: link.url, provider: link.provider,
-            description: '', published: '', image: '', budget: null, quotes: [], messages: [] });
-          imported++;
+        const requested = field('watch');
+        const watch = requested ? data.watches?.find(w => w.id === requested) : undefined;
+        if (requested && !watch) throw new InputError('Recherche introuvable.');
+        const relevant = watch ? extracted.filter(entry => {
+          try { return normalizeListing(entry.url).provider === (watch.provider ?? 'ebay'); } catch { return false; }
+        }) : extracted;
+        const result = ingestListings(data, relevant, origin, now, watch?.id);
+        imported = result.inserted.length;
+        updated = result.updated;
+        if (!watch && origin === 'alert') {
+          for (const saved of data.watches ?? []) {
+            const matches = filterCandidates(relevant.filter(entry => {
+              try { return normalizeListing(entry.url).provider === (saved.provider ?? 'ebay'); } catch { return false; }
+            }), saved);
+            ingestListings(data, matches, 'alert', now, saved.id);
+          }
         }
       });
-      if (!imported) throw new InputError('Aucune nouvelle annonce avec lien et prix explicites. Vérifiez le texte ou utilisez la saisie manuelle.');
+      if (!extracted.length) throw new InputError('Aucune annonce avec un lien et un prix explicites. Vérifiez le texte ou utilisez la saisie manuelle.');
       revalidatePath('/', 'layout');
-      return { ok: imported + (imported === 1 ? ' annonce importée.' : ' annonces importées.') };
+      return { ok: imported + ' ajoutée(s), ' + updated + ' prix mis à jour. Les doublons sont conservés sans copie.' };
     } else if (action === 'analyze' || action === 'aiDraft') {
-      const current = (await readWorkspace(user.id)).listings.find(item => item.id === id);
+      const data = await readWorkspace(user.id);
+      const current = data.listings.find(item => item.id === id);
       if (!current) throw new InputError('Annonce introuvable.');
       try {
         const analysis = action === 'analyze' ? await analyzeListing(current) : null;
-        const draft = action === 'aiDraft' ? await analyzeNegotiation(current) : null;
+        if (action === 'aiDraft' && (isClosed(stageOf(current)) || stageOf(current) === 'agreement')) throw new InputError('Cette négociation est terminée ou en attente d’achat.');
+        const draft = action === 'aiDraft' ? await analyzeNegotiation(withMarketComparables(current, data.listings)) : null;
         await updateWorkspace(user.id, data => {
           const listing = data.listings.find(item => item.id === id);
           if (!listing || JSON.stringify(listing) !== JSON.stringify(current)) throw new InputError('Annonce modifiée. Relancez l’analyse.');
           if (analysis) listing.ai = analysis;
           if (draft) {
             if (/\d|€|euros?\b/i.test(draft.approach)) throw new InputError('Le brouillon contient un montant inattendu. Réessayez.');
-            listing.messages.push({ kind: 'draft', text: draft.approach + offerLine(listing), at: now });
+            listing.messages.push({ kind: 'draft', text: draftMessage(withMarketComparables(listing, data.listings), draft.approach), at: now });
+            listing.negotiation = { stage: stageOf(listing), ...listing.negotiation, updated: now, summary: draft.summary };
             listing.next = draft.next;
             listing.flags = draft.flags;
           }
@@ -155,9 +192,40 @@ export async function mutate(_: State, form: FormData): Promise<State> {
           if (!watch || !deal) throw new InputError('Annonce introuvable. Actualisez la veille.');
           const link = normalizeListing(deal.url);
           if (data.listings.some(l => normalizeListing(l.url).key === link.key)) throw new InputError('Cette annonce est déjà enregistrée.');
-          data.listings.unshift({ id: randomUUID(), title: deal.title, category: watch.category, url: link.url, provider: 'ebay',
-            ask: deal.total, description: 'Prix relevé avec le coût de livraison indiqué par eBay.', city: '',
-            published: '', image: deal.image, budget: watch?.max ?? null, quotes: [], messages: [] });
+          ingestListings(data, [{ ...deal, category: watch.category, ask: deal.ask ?? deal.total }], 'provider', now, watch.id);
+          break;
+        }
+        case 'disposition': {
+          if (!listing) throw new InputError('Annonce introuvable.');
+          const value = z.enum(['saved', 'ignored', 'active']).parse(field('value'));
+          listing.disposition = value === 'active' ? undefined : value;
+          break;
+        }
+        case 'pricing': {
+          if (!listing) throw new InputError('Annonce introuvable.');
+          listing.costs = {
+            shipping: field('shipping') ? money('shipping') : undefined,
+            travel: field('travel') ? money('travel') : undefined,
+            resale: field('resale') ? money('resale') : undefined,
+            assumedValue: field('assumedValue') ? money('assumedValue') : undefined,
+          };
+          break;
+        }
+        case 'stage': {
+          if (!listing || existing(listing.id)) throw new InputError('Négociation indisponible.');
+          const stage = z.enum(stages).parse(field('stage'));
+          const agreed = stage === 'agreement' ? money('agreed') : undefined;
+          const { ceiling } = assess(withMarketComparables(listing, data.listings));
+          if (agreed !== undefined && (ceiling === null || agreed > ceiling)) throw new InputError('Fixez un plafond et vérifiez que le prix convenu le respecte.');
+          if (!transition(listing, stage, now, agreed)) throw new InputError('Transition indisponible pour cette négociation.');
+          break;
+        }
+        case 'followup': {
+          if (!listing || isClosed(stageOf(listing)) || existing(listing.id)) throw new InputError('Négociation indisponible.');
+          const sellerUrl = field('sellerUrl') ? url('sellerUrl') : undefined;
+          if (sellerUrl && normalizeListing(sellerUrl).provider !== listing.provider) throw new InputError('Utilisez un lien du même site que l’annonce.');
+          listing.negotiation = { stage: stageOf(listing), updated: now, ...listing.negotiation,
+            followUp: field('followUp') ? date('followUp') : undefined, seller: optional('seller', 150), sellerUrl };
           break;
         }
         case 'import': {
@@ -167,12 +235,11 @@ export async function mutate(_: State, form: FormData): Promise<State> {
           const coordinates = field('latitude') || field('longitude')
             ? { latitude: coordinate('latitude', 90), longitude: coordinate('longitude', 180) }
             : undefined;
-          data.listings.unshift({
-            id: randomUUID(), title: required('title'), url: item.url, provider: item.provider, category: category(),
+          ingestListings(data, [{
+            title: required('title'), url: item.url, category: category(),
             ask: money('ask'), description: optional('description'), city: optional('city', 100), coordinates,
             published: field('published') ? date('published') : '', image: field('image') ? url('image') : '',
-            budget: null, quotes: [], messages: [],
-          });
+          }], 'manual', now);
           break;
         }
         case 'quote': {
@@ -187,12 +254,26 @@ export async function mutate(_: State, form: FormData): Promise<State> {
         case 'message': {
           if (!listing) throw new InputError('Annonce introuvable.');
           if (action === 'budget') listing.budget = field('budget') ? money('budget') : null;
-          else if (action === 'message') listing.messages.push({ kind: z.enum(['seller', 'draft', 'recorded']).parse(field('kind')), text: required('text', 4000), at: now });
           else {
-            const prefix = listing.messages.some(m => m.kind === 'seller')
-              ? 'Bonjour, merci pour votre réponse. Le composant est-il toujours disponible\u00a0?'
-              : 'Bonjour, votre annonce m’intéresse. Serait-il possible de voir le composant fonctionner\u00a0?';
-            listing.messages.push({ kind: 'draft', text: prefix + offerLine(listing), at: now });
+            const stage = stageOf(listing);
+            const view = withMarketComparables(listing, data.listings);
+            if (isClosed(stage) || existing(listing.id)) throw new InputError('Négociation terminée.');
+            if (action === 'message') {
+              const kind = z.enum(['seller', 'draft', 'recorded']).parse(field('kind'));
+              const text = required('text', 4000);
+              const ceiling = assess(view).ceiling;
+              if (kind === 'draft' && !allowsDraft(text, ceiling)) {
+                throw new InputError('Le montant du brouillon doit respecter le plafond d’achat.');
+              }
+              listing.messages.push({ kind, text, at: now });
+              if (kind !== 'draft') {
+                const next = stage === 'agreement' ? stage : kind === 'seller' ? 'negotiating' : 'waiting';
+                listing.negotiation = { ...listing.negotiation, stage: next, updated: now,
+                  followUp: next === 'waiting' ? addDays(now, 2) : undefined };
+              }
+            } else {
+              listing.messages.push({ kind: 'draft', text: draftMessage(view), at: now });
+            }
           }
           break;
         }
@@ -204,10 +285,11 @@ export async function mutate(_: State, form: FormData): Promise<State> {
           const cost = money('cost');
           data.parts.unshift({
             id: randomUUID(), listingId: listing?.id, title: listing?.title ?? required('title'), category: listing?.category ?? category(),
-            cost, value: field('value') ? money('value') : (listing ? assess(listing).value ?? cost : cost), date: bought,
+            cost, value: field('value') ? money('value') : (listing ? assess(withMarketComparables(listing, data.listings)).value ?? cost : cost), date: bought,
             source: optional('source', 180) || listing?.provider || '', condition: optional('condition', 180), tests: '', warranty: '', status: 'stock',
             specs: { socket: '', ram: '', format: '', watts: 0, length: 0, height: 0 },
           });
+          if (listing) listing.negotiation = { ...listing.negotiation, stage: 'purchased', updated: now, followUp: undefined };
           break;
         }
         case 'editPart': {
@@ -235,6 +317,10 @@ export async function mutate(_: State, form: FormData): Promise<State> {
           if (selected.buildId === build.id) delete selected.buildId;
           else {
             if (selected.status !== 'stock') throw new InputError('Ce composant doit être disponible en stock.');
+            const installed = data.parts.filter(p => p.buildId === build.id);
+            if (installed.length && (selected.category === 'PC complet' || installed.some(p => p.category === 'PC complet'))) {
+              throw new InputError('Une configuration avec un PC complet ne peut pas contenir d’autres composants.');
+            }
             if (!['RAM', 'Stockage'].includes(selected.category) && data.parts.some(p => p.buildId === build.id && p.category === selected.category)) throw new InputError('Ce type de composant est déjà installé.');
             selected.buildId = build.id;
           }
@@ -258,7 +344,9 @@ export async function mutate(_: State, form: FormData): Promise<State> {
   return { ok: 'Enregistré.' };
 }
 
-function offerLine(listing: Listing) {
-  const { offer } = assess(listing);
-  return offer > 0 ? ' Je peux vous proposer ' + euro(offer) + '. Merci !' : ' Merci !';
+function draftMessage(listing: Listing, approach?: string) {
+  const { offer, ceiling } = assess(listing);
+  const plan = replyPlan(listing, offer, ceiling);
+  const body = plan.stop ? draftOpening(listing, true) : approach?.trim() || draftOpening(listing, false);
+  return !plan.stop && plan.amount !== null ? body + ' Je peux vous proposer ' + euro(plan.amount) + '. Merci !' : body;
 }
