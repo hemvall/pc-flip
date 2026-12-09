@@ -27,7 +27,10 @@ export function Opportunities({ workspace, query }: { workspace: Workspace; quer
   const rows = (provider ? [provider] : providers).flatMap(p => adapters[p].search(workspace.listings, search)).sort((a, b) => workspace.listings.indexOf(a) - workspace.listings.indexOf(b));
   return <>
     <Heading title="Opportunités" description="Centralisez vos annonces et estimez votre marge avant d’acheter." />
-    {filter('import') === '1' ? <Panel title="Importer une annonce" description="Collez le lien et renseignez les détails visibles chez le vendeur.">
+    {filter('import') === '1' && aiEnabled() && <Panel title="Import rapide" description="Collez le texte d’une annonce ou d’une alerte avec les liens et les prix. PC Flip remplit les champs.">
+      <Form action="quickImport" label="Importer automatiquement"><label>Annonce ou alerte<textarea name="text" rows={5} required maxLength={10000} /></label></Form>
+    </Panel>}
+    {filter('import') === '1' ? <Panel title="Importer une annonce" description="Pour une annonce sans texte à copier, renseignez le lien et les informations essentielles.">
       <Form action="import" label="Enregistrer l’annonce"><div className="fields">
         <Field label="URL de l’annonce" name="url" type="url" required autoFocus />
         <Field label="Titre" name="title" required />

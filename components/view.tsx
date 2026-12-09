@@ -38,7 +38,7 @@ export function Overview({ workspace, analytics = false }: { workspace: Workspac
   });
   const scale = Math.max(100, ...months.map(m => Math.abs(m.value)));
   return <>
-    <Heading title={analytics ? 'Analyses' : 'Vue d’ensemble'} description={analytics ? 'Mesurez vos ventes, vos marges et la rotation de votre stock.' : 'Suivez vos achats, vos montages et vos ventes au même endroit.'} />
+    <Heading title={analytics ? 'Analyses' : 'Vue d’ensemble'} description={analytics ? 'Mesurez vos ventes, vos marges et la rotation de votre stock.' : 'Suivez vos achats, vos montages et vos ventes au même endroit.'}>{!analytics && <Button asChild><Link href="/bons-plans">Voir les bons plans</Link></Button>}</Heading>
     <div className="stats">
       {[
         { label: 'Capital immobilisé', value: euro(metrics.capital), description: 'Achats et frais des PC en cours', icon: Wallet },

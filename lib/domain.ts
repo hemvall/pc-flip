@@ -1,8 +1,10 @@
+import type { Watch } from './watch';
+
 export const categories = ['CPU', 'GPU', 'Carte mère', 'RAM', 'Stockage', 'Alimentation', 'Boîtier', 'Refroidissement'] as const;
 export type Category = typeof categories[number];
 export type Specs = { socket: string; ram: string; format: string; watts: number; length: number; height: number };
 export type Coordinates = { latitude: number; longitude: number };
-export type Provider = 'leboncoin' | 'facebook' | 'manual';
+export type Provider = 'leboncoin' | 'facebook' | 'ebay' | 'manual';
 export type Quote = { url: string; cents: number; sold: boolean };
 export type Analysis = { model: string; estimate: number; risks: string[]; missing: string[] };
 export type Message = { text: string; kind: 'seller' | 'draft' | 'recorded'; at: string };
@@ -20,7 +22,7 @@ export type Build = {
   id: string; name: string; expenses: number; estimate: number;
   sale?: { revenue: number; fees: number; date: string };
 };
-export type Workspace = { listings: Listing[]; parts: Part[]; builds: Build[] };
+export type Workspace = { watches?: Watch[]; listings: Listing[]; parts: Part[]; builds: Build[] };
 export const emptyWorkspace = (): Workspace => ({ listings: [], parts: [], builds: [] });
 export const euro = (value: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(value / 100);
 export const moneyInput = (value: number | null) => value === null ? '' : (value / 100).toFixed(2);
