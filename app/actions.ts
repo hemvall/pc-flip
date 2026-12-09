@@ -12,6 +12,8 @@ import { assess, categories, euro, today, type Listing } from '@/lib/domain';
 import { normalizeListing, webUrl } from '@/lib/providers';
 import { sessions, users } from '@/lib/schema';
 import { readWorkspace, updateWorkspace } from '@/lib/workspace';
+import { buyTargets } from '@/lib/radar-catalog';
+import { refreshRadar } from '@/lib/radar';
 import { refreshWatches, removeWatch } from '@/lib/watch';
 import { watchProviders, filterCandidates } from '@/lib/marketplace-connectors';
 import { confirmExtractedPrices, ingestListings } from '@/lib/ingestion';
@@ -92,7 +94,23 @@ export async function mutate(_: State, form: FormData): Promise<State> {
   const id = field('id');
   const now = new Date().toISOString();
   try {
-    if (action === 'saveWatch') {
+    if (action === 'refreshRadar') {
+      const result = await refreshRadar(user.id);
+      revalidatePath('/', 'layout');
+      const current = await readWorkspace(user.id);
+      if (!result.refreshed && current.radar?.error) throw new InputError('Le flux est indisponible. Réessayez dans quelques minutes.');
+      return { ok: result.imported ? result.imported + ' promotion(s) ajoutée(s).' : 'Radar à jour.' };
+    } else if (action === 'followTarget') {
+      const index = z.coerce.number().int().min(0).max(buyTargets.length - 1).parse(required('target', 3));
+      const target = buyTargets[index];
+      await updateWorkspace(user.id, data => {
+        const watches = data.watches ??= [];
+        if (watches.some(w => w.term === target.title && w.provider === 'leboncoin')) throw new InputError('Cette recherche est déjà suivie.');
+        if (watches.length >= 8) throw new InputError('Vous pouvez suivre jusqu’à huit recherches.');
+        watches.push({ id: randomUUID(), term: target.title, category: target.category, max: target.max, provider: 'leboncoin', results: [] });
+      });
+      await refreshWatches(user.id);
+    } else if (action === 'saveWatch') {
       const term = required('term', 100);
       const max = money('max');
       const min = field('min') ? money('min') : undefined;

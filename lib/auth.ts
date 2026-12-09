@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { cache } from 'react';
 import { and, eq, gt, lt, sql } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -74,14 +75,14 @@ export async function stopSession() {
   jar.delete(cookieName);
 }
 
-export async function viewer() {
+export const viewer = cache(async function viewer() {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const [user] = await database().select({ id: users.id, email: users.email }).from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date())));
   return user ?? null;
-}
+});
 
 export async function requireUser() {
   const user = await viewer();

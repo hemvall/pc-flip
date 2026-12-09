@@ -81,14 +81,14 @@ export function Inbox({ workspace, listing, query }: { workspace: Workspace; lis
   const rows = workspace.listings.filter(item => {
     const stage = purchased.has(item.id) ? 'purchased' : stageOf(item);
     const matches = !status || (status === 'relance' ? due(item) : stage === status);
-    return matches && [item.title, item.negotiation?.seller, providerNames[item.provider]].join(' ').toLowerCase().includes(q.toLowerCase());
+    return (item.provider !== 'dealabs' || item.messages.length > 0) && matches && [item.title, item.negotiation?.seller, providerNames[item.provider]].join(' ').toLowerCase().includes(q.toLowerCase());
   }).sort((a, b) => Number(due(b)) - Number(due(a)) || Number(isClosed(stageOf(a))) - Number(isClosed(stageOf(b))) || touched(b).localeCompare(touched(a)));
   return <>
     <Heading title="Négociations" description="Répondez aux vendeurs, fixez votre prix et suivez les relances." />
     <div className="inbox">
       <Panel title="Conversations">
         <form action="/negociations" className="stack">
-          <Field label="Rechercher un vendeur ou une annonce" name="q" value={q} />
+          <Field label="Rechercher un vendeur ou une annonce" name="q" type="search" value={q} />
           <label>Statut<select name="statut" defaultValue={status}><option value="">Tous</option><option value="relance">Relance à faire</option>{Object.entries(stageLabels).map(([v, s]) => <option value={v} key={v}>{s}</option>)}</select></label>
           <Button type="submit" variant="outline">Filtrer</Button>
         </form>
