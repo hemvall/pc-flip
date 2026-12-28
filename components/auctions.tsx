@@ -1,6 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { ArrowUpRight, Gavel } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
+import { Hardware } from './hardware';
 import { record } from '@/app/auction';
 import {
   needsReview,
@@ -193,56 +194,65 @@ function Editor({ initial, close }: { initial: Draft; close: () => void }) {
       }}
     >
       <fieldset disabled={locked || pending} className="panel">
-        <h2>{d.revision ? 'Fiche du lot' : 'Prévisualisation'}</h2>
-        <label>
-          Lien direct du lot Interencheres
-          <input
-            required
-            type="url"
-            readOnly={!!d.revision}
-            value={d.url}
-            onChange={(e) => patch({ url: e.target.value })}
-          />
-        </label>
-        <div className="lot-grid">
-          {(['title', 'house', 'city', 'date'] as const).map((k, i) => (
-            <label key={k}>
-              {
-                [
-                  'Nom personnel',
-                  'Maison',
-                  'Ville et code postal',
-                  'Date de vente',
-                ][i]
-              }
-              <input
-                maxLength={200}
-                required={!i}
-                type={k === 'date' ? 'date' : 'text'}
-                value={d[k]}
-                onChange={(e) => patch({ [k]: e.target.value })}
-              />
-            </label>
-          ))}
+        <h2>{d.revision ? d.title || 'Fiche du lot' : 'Prévisualisation'}</h2>
+        <details open={!d.revision}>
+          <summary>
+            {d.revision
+              ? locked
+                ? 'En stock · Voir la fiche'
+                : stages[d.status] + ' · Modifier la fiche'
+              : 'Identification et suivi'}
+          </summary>
           <label>
-            Suivi
-            <select
-              value={d.status}
-              onChange={(e) =>
-                patch({ status: e.target.value as Draft['status'] })
-              }
-            >
-              {(['study', 'observe', 'won', 'lost'] as const).map((k) => (
-                <option key={k} value={k}>
-                  {stages[k]}
-                </option>
-              ))}
-            </select>
+            Lien direct du lot Interencheres
+            <input
+              required
+              type="url"
+              readOnly={!!d.revision}
+              value={d.url}
+              onChange={(e) => patch({ url: e.target.value })}
+            />
           </label>
-          {money('hammer', 'Marteau estimé (€)')}
-          {d.status !== 'study' && money('actual', 'Marteau réel (€)')}
-          {money('target', 'Marge cible (%)')}
-        </div>
+          <div className="lot-grid">
+            {(['title', 'house', 'city', 'date'] as const).map((k, i) => (
+              <label key={k}>
+                {
+                  [
+                    'Nom personnel',
+                    'Maison',
+                    'Ville et code postal',
+                    'Date de vente',
+                  ][i]
+                }
+                <input
+                  maxLength={200}
+                  required={!i}
+                  type={k === 'date' ? 'date' : 'text'}
+                  value={d[k]}
+                  onChange={(e) => patch({ [k]: e.target.value })}
+                />
+              </label>
+            ))}
+            <label>
+              Suivi
+              <select
+                value={d.status}
+                onChange={(e) =>
+                  patch({ status: e.target.value as Draft['status'] })
+                }
+              >
+                {(['study', 'observe', 'won', 'lost'] as const).map((k) => (
+                  <option key={k} value={k}>
+                    {stages[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {money('hammer', 'Marteau estimé (€)')}
+            {d.status !== 'study' && money('actual', 'Marteau réel (€)')}
+            {money('target', 'Marge cible (%)')}
+          </div>
+        </details>
         <details>
           <summary>Horaires, retrait et état</summary>
           <div className="lot-grid">
@@ -428,13 +438,19 @@ export default function Auctions({ lots }: { lots: Lot[] }) {
   );
   return (
     <div className="auctions">
-      <h1>Veille enchères</h1>
+      <header className="auction-heading">
+        <div>
+          <small>INTERENCHERES</small>
+          <h1>Veille enchères</h1>
+        </div>
+        <Hardware kind="auction" />
+      </header>
       {selected ? (
         <Editor initial={selected} close={() => select(null)} />
       ) : (
         <>
           <section className="panel">
-            <h2>Interencheres · import manuel</h2>
+            <h2>Importer un lot</h2>
             <p>
               <a
                 target="_blank"
@@ -443,13 +459,12 @@ export default function Auctions({ lots }: { lots: Lot[] }) {
               >
                 Créer une alerte gratuite ↗
               </a>{' '}
-              · Aucune synchronisation. Seuls le lien choisi et vos
-              renseignements sont enregistrés.
+              · Import manuel, sans synchronisation.
             </p>
             <textarea
               rows={2}
               aria-label="Lien ou alerte"
-              placeholder="Collez un lien direct ou le texte de votre alerte (16 000 caractères maximum)"
+              placeholder="Lien direct ou texte de votre alerte"
               value={text}
               onChange={(e) => set(e.target.value)}
             />
@@ -505,7 +520,7 @@ export default function Auctions({ lots }: { lots: Lot[] }) {
             const { cap } = estimate(l);
             return (
               <article className="panel lot-actions" key={l.url}>
-                <Gavel size={18} />
+                <Hardware kind="auction" />
                 <button className="lot-row" onClick={() => select(l)}>
                   <strong>
                     {l.title} · {stages[stage(l)]}
