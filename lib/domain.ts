@@ -29,7 +29,7 @@ export type Build = {
   id: string; name: string; expenses: number; estimate: number; builder?: BuilderDraft;
   sale?: { revenue: number; fees: number; date: string };
 };
-export type Workspace = { auctions?: import('./auction').Lot[]; radar?: Radar; watches?: Watch[]; mailbox?: { attempted?: string; checked?: string; error?: boolean; seen: string[] }; listings: Listing[]; parts: Part[]; builds: Build[] };
+export type Workspace = { auctionFeed?: import("./auction").Feed; auctions?: import('./auction').Lot[]; radar?: Radar; watches?: Watch[]; mailbox?: { attempted?: string; checked?: string; error?: boolean; seen: string[] }; listings: Listing[]; parts: Part[]; builds: Build[] };
 export const emptyWorkspace = (): Workspace => ({ listings: [], parts: [], builds: [] });
 export const euro = (value: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(value / 100);
 export const moneyInput = (value: number | null) => value === null ? '' : (value / 100).toFixed(2);

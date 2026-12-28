@@ -16,3 +16,15 @@ export async function record(input: unknown, confirmPurchase: boolean) {
   if (!error) revalidatePath('/', 'layout');
   return error;
 }
+
+import { configure } from '@/lib/auction-mail';
+export async function manageFeed(action: string, input: unknown) {
+  const user = await requireUser();
+  try {
+    const message = await configure(user, action, input);
+    revalidatePath('/', 'layout');
+    return message;
+  } catch {
+    return 'Échec de validation. Vérifiez le propriétaire, le libellé, l’expéditeur, le Message-ID et les critères.';
+  }
+}

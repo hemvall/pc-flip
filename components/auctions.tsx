@@ -2,6 +2,14 @@
 import { useState, useTransition } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { Hardware } from './hardware';
+import { FeedPanel } from './auction-feed';
+import {
+  prices,
+  resale,
+  decision,
+  type Preferences,
+  type Feed,
+} from '@/lib/auction';
 import { record } from '@/app/auction';
 import {
   needsReview,
@@ -92,7 +100,9 @@ function Money({
     </label>
   );
 }
-function Summary({ data }: { data: Draft }) {
+function Summary({ data, prefs }: { data: Draft; prefs?: Preferences }) {
+  const band = resale(data);
+  const { issues, limit } = decision(data, prefs);
   const { revenue, cost, profit, cap, hammer } = estimate(data);
   const ratio = (base: number | null) =>
     profit === null || !base ? '—' : ((100 * profit) / base).toFixed(1) + ' %';
@@ -102,6 +112,34 @@ function Summary({ data }: { data: Draft }) {
     <section className="panel bid">
       <small>PLAFOND MARTEAU · {data.target / 100} % DE MARGE</small>
       <h2>{cap !== null && cap <= 0 ? 'Aucune mise' : price(cap)}</h2>
+      {prefs?.budget != null && limit !== null && (
+        <p>Limite avec budget · {limit <= 0 ? 'Aucune mise' : price(limit)}</p>
+      )}
+      {band?.documented && (
+        <div className="bands">
+          <small>REVENTE · BAS / MÉDIAN / HAUT</small>
+          <small>
+            {data.items
+              .map((a) =>
+                prices(a)?.sold
+                  ? prices(a)?.sold + ' vente(s) déclarée(s)'
+                  : 'Prix affichés uniquement',
+              )
+              .join(' · ')}
+          </small>
+          <strong>
+            {price(band.low)} · {price(band.central)} · {price(band.high)}
+          </strong>
+          <small>
+            Confiance {band.reliable ? 'modérée' : 'faible'} · liquidité
+            inconnue
+          </small>
+        </div>
+      )}
+      {!band?.documented && revenue !== null && (
+        <small>Hypothèse manuelle · aucune fourchette vérifiée</small>
+      )}
+      {issues.length > 0 && <small>À vérifier · {issues.join(' · ')}</small>}
       <p className={unsafe ? 'error' : ''}>
         {unsafe
           ? 'Risque élevé · objectif compromis'
@@ -124,8 +162,10 @@ function Summary({ data }: { data: Draft }) {
       )}
       <div className="lot-grid">
         {Object.entries({
+          'Estimation maison': price(data.valuation ?? null),
+          'Marteau saisi': price(hammer),
           Revente: price(revenue),
-          'Coût total': price(cost),
+          'Point mort de revente': price(cost),
           'Gain théorique': price(profit),
           'Marge / CA': ratio(revenue),
           'ROI / coût': ratio(cost),
@@ -140,7 +180,15 @@ function Summary({ data }: { data: Draft }) {
     </section>
   );
 }
-function Editor({ initial, close }: { initial: Draft; close: () => void }) {
+function Editor({
+  initial,
+  close,
+  prefs,
+}: {
+  initial: Draft;
+  close: () => void;
+  prefs?: Preferences;
+}) {
   const [d, set] = useState(initial);
   const [error, fail] = useState('');
   const [pending, start] = useTransition();
@@ -195,6 +243,11 @@ function Editor({ initial, close }: { initial: Draft; close: () => void }) {
     >
       <fieldset disabled={locked || pending} className="panel">
         <h2>{d.revision ? d.title || 'Fiche du lot' : 'Prévisualisation'}</h2>
+        {(initial as Lot).received && (
+          <a target="_blank" rel="noreferrer" href={d.url}>
+            Alerte du {timestamp((initial as Lot).received!)} · Source ↗
+          </a>
+        )}
         <details open={!d.revision}>
           <summary>
             {d.revision
@@ -248,6 +301,11 @@ function Editor({ initial, close }: { initial: Draft; close: () => void }) {
                 ))}
               </select>
             </label>
+            <Money
+              label="Estimation maison (€)"
+              value={d.valuation ?? null}
+              onChange={(valuation) => patch({ valuation })}
+            />
             {money('hammer', 'Marteau estimé (€)')}
             {d.status !== 'study' && money('actual', 'Marteau réel (€)')}
             {money('target', 'Marge cible (%)')}
@@ -255,6 +313,20 @@ function Editor({ initial, close }: { initial: Draft; close: () => void }) {
         </details>
         <details>
           <summary>Horaires, retrait et état</summary>
+          <label>
+            Distance Lille → retrait (km)
+            <input
+              type="number"
+              min="0"
+              max="10000"
+              value={d.distance ?? ''}
+              onChange={(e) =>
+                patch({
+                  distance: e.target.value ? Number(e.target.value) : null,
+                })
+              }
+            />
+          </label>
           <div className="lot-grid">
             {(['saleTime', 'pickup', 'slot', 'condition'] as const).map(
               (key, i) => (
@@ -309,20 +381,129 @@ function Editor({ initial, close }: { initial: Draft; close: () => void }) {
                     ))}
                   </select>
                 </label>
-                <Money
-                  label="Revente prudente (€)"
-                  value={a.value}
-                  onChange={(value) => edit({ value })}
-                />
                 <label>
-                  Référence et date
+                  Quantité
                   <input
-                    maxLength={200}
-                    placeholder="Vente, annonce ou hypothèse"
-                    value={a.evidence}
-                    onChange={(e) => edit({ evidence: e.target.value })}
+                    required
+                    type="number"
+                    min="1"
+                    max="40"
+                    defaultValue={a.quantity ?? 1}
+                    onChange={(e) => edit({ quantity: Number(e.target.value) })}
                   />
                 </label>
+                <details className="references">
+                  <summary>Comparables · {a.refs?.length ?? 0}</summary>
+                  <p>
+                    Indiquez le modèle exact et son état. Comparez des
+                    exemplaires identiques, prix unitaire. Les ventes déclarées
+                    priment sur les prix affichés.
+                  </p>
+                  {(a.refs ?? []).map((ref, j) => {
+                    const update = (v: Partial<typeof ref>) =>
+                      edit({
+                        refs: a.refs?.map((r, k) =>
+                          k === j ? { ...r, ...v } : r,
+                        ),
+                      });
+                    return (
+                      <div className="lot-grid" key={j + '-' + a.refs?.length}>
+                        <label>
+                          Source {j + 1}
+                          <input
+                            required
+                            maxLength={200}
+                            value={ref.source}
+                            onChange={(e) => update({ source: e.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Date {j + 1}
+                          <input
+                            required
+                            type="date"
+                            value={ref.date}
+                            onChange={(e) => update({ date: e.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Type {j + 1}
+                          <select
+                            value={ref.kind}
+                            onChange={(e) =>
+                              update({
+                                kind: e.target.value as typeof ref.kind,
+                              })
+                            }
+                          >
+                            <option value="ask">Affiché</option>
+                            <option value="sold">Vendu déclaré</option>
+                          </select>
+                        </label>
+                        <Money
+                          label={'Prix ' + (j + 1) + ' (€)'}
+                          value={ref.price || null}
+                          onChange={(price) => update({ price: price ?? 0 })}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() =>
+                            edit({
+                              refs: a.refs?.filter((_, k) => j !== k),
+                              value: null,
+                              evidence: '',
+                            })
+                          }
+                        >
+                          Supprimer la référence
+                        </Button>
+                      </div>
+                    );
+                  })}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={(a.refs?.length ?? 0) >= 8}
+                    onClick={() =>
+                      edit({
+                        refs: [
+                          ...(a.refs ?? []),
+                          { date: '', source: '', kind: 'ask', price: 0 },
+                        ],
+                      })
+                    }
+                  >
+                    Ajouter un comparable
+                  </Button>
+                </details>
+                {a.refs?.length ? (
+                  <small>
+                    {prices(a)
+                      ? prices(a)!.sold +
+                        ' vente(s) déclarée(s) · ' +
+                        prices(a)!.count +
+                        ' référence(s) retenue(s)'
+                      : 'Vérifiez les prix, dates et sources distinctes.'}
+                  </small>
+                ) : (
+                  <>
+                    <Money
+                      label="Revente prudente (€)"
+                      value={a.value}
+                      onChange={(value) => edit({ value })}
+                    />
+                    <label>
+                      Référence et date
+                      <input
+                        maxLength={200}
+                        placeholder="Vente, annonce ou hypothèse"
+                        value={a.evidence}
+                        onChange={(e) => edit({ evidence: e.target.value })}
+                      />
+                    </label>
+                  </>
+                )}
                 {d.items.length > 1 && (
                   <Button
                     variant="ghost"
@@ -378,7 +559,7 @@ function Editor({ initial, close }: { initial: Draft; close: () => void }) {
         </details>
       </fieldset>
       <div>
-        <Summary data={d} />
+        <Summary data={d} prefs={prefs} />
         {initial.revision > 0 && (
           <details className="panel">
             <summary>Historique · heure de Paris</summary>
@@ -422,8 +603,20 @@ function Editor({ initial, close }: { initial: Draft; close: () => void }) {
     </form>
   );
 }
-export default function Auctions({ lots }: { lots: Lot[] }) {
-  const [selected, select] = useState<Draft | null>(null);
+export default function Auctions({
+  lots,
+  ready,
+  feed,
+  selectedId,
+}: {
+  lots: Lot[];
+  ready: boolean;
+  feed?: Omit<Feed, 'seen' | 'label'>;
+  selectedId?: string;
+}) {
+  const [selected, select] = useState<Draft | null>(
+    lots.find((l) => (l.id ?? l.created) === selectedId) ?? null,
+  );
   const [text, set] = useState('');
   const [area, filter] = useState('');
   const [status, choose] = useState('');
@@ -446,9 +639,10 @@ export default function Auctions({ lots }: { lots: Lot[] }) {
         <Hardware kind="auction" />
       </header>
       {selected ? (
-        <Editor initial={selected} close={() => select(null)} />
+        <Editor initial={selected} prefs={feed} close={() => select(null)} />
       ) : (
         <>
+          <FeedPanel feed={feed} ready={ready} />
           <section className="panel">
             <h2>Importer un lot</h2>
             <p>
@@ -459,7 +653,7 @@ export default function Auctions({ lots }: { lots: Lot[] }) {
               >
                 Créer une alerte gratuite ↗
               </a>{' '}
-              · Import manuel, sans synchronisation.
+              · Import manuel par lien direct.
             </p>
             <textarea
               rows={2}
@@ -517,7 +711,7 @@ export default function Auctions({ lots }: { lots: Lot[] }) {
             </select>
           </div>
           {visible.map((l) => {
-            const { cap } = estimate(l);
+            const { limit: cap, issues } = decision(l, feed);
             return (
               <article className="panel lot-actions" key={l.url}>
                 <Hardware kind="auction" />
@@ -527,11 +721,13 @@ export default function Auctions({ lots }: { lots: Lot[] }) {
                   </strong>
                   <small>
                     {l.city || 'Lieu inconnu'} · {l.date || 'Date inconnue'} ·
-                    Maj {timestamp(l.updated)}
+                    {l.received
+                      ? 'Alerte du ' + timestamp(l.received)
+                      : 'Maj ' + timestamp(l.updated)}
                   </small>
                 </button>
                 <span>
-                  Plafond ·{' '}
+                  {issues.length > 0 && <small>À vérifier · </small>}Plafond ·{' '}
                   {cap !== null && cap <= 0 ? 'Aucune mise' : price(cap)}
                 </span>
                 <a href={l.url} target="_blank" rel="noreferrer">

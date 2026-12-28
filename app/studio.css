@@ -489,3 +489,13 @@
     }
   }
 }
+.feed-box,.signal,.bands {display:grid;gap:12px}
+.feed-box h2{display:flex;align-items:center;gap:9px}
+.feed-box summary{min-height:44px;padding:10px 0}
+.signal{grid-template-columns:1.2fr 1fr 1fr;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--field);overflow-wrap:anywhere}
+.signal:hover{border-color:var(--accent)}
+.signal small,.signal strong{display:block}
+.signal strong{color:var(--accent)}
+.references{grid-column:1/-1}
+.bands{padding:12px;border-radius:12px;background:var(--field);gap:5px}
+@media(max-width:730px){.signal{grid-template-columns:1fr 1fr;font-size:13px}.signal div:first-child{grid-column:1/-1}.feed-box .lot-grid{grid-template-columns:1fr}}
