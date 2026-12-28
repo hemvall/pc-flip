@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Gavel } from 'lucide-react';
 import { euro, type Workspace } from '@/lib/domain';
-import { decision, resale } from '@/lib/auction';
+import { decision, resale, percentage } from '@/lib/auction';
 
 export function AuctionRadar({ workspace }: { workspace: Workspace }) {
   const entries = (workspace.auctions ?? [])
@@ -36,7 +36,7 @@ export function AuctionRadar({ workspace }: { workspace: Workspace }) {
               </small>
             </div>
             <div>
-              {score === null ? 'À vérifier' : 'Marge ' + score + ' %'}
+              {score === null ? 'À vérifier' : 'Marge ' + percentage(score)}
               <small>
                 {issues.slice(0, 2).join(' · ') ||
                   'Simulation sur ventes déclarées'}

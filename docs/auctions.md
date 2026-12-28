@@ -62,7 +62,7 @@ purchases. Manual import remains available without OAuth.
 ## Radar and valuation
 
 Bons plans and Opportunités rank study lots by projected margin on revenue
-rounded down to whole percent. Missing details, uncertain condition, past or
+displayed to one decimal place. Missing details, uncertain condition, past or
 same-day sales, exceeded budget, insufficient margin and missing or excessive
 pickup distance keep a lot in review. Enter actual pickup distance from Lille
 manually. Location is not inferred from the auction house. The filters flag

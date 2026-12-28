@@ -357,6 +357,10 @@ export function decision(d: Draft, p: Preferences = defaults) {
     score:
       issues.length || !revenue || profit === null
         ? null
-        : Math.floor((100 * profit) / revenue),
+        : (100 * profit) / revenue,
   };
+}
+
+export function percentage(value:number){
+  return value.toFixed(1).replace('.', ',') + ' %';
 }

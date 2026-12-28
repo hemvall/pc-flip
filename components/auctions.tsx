@@ -12,6 +12,7 @@ import {
 } from '@/lib/auction';
 import { record } from '@/app/auction';
 import {
+  percentage,
   needsReview,
   cents,
   links,
@@ -105,7 +106,7 @@ function Summary({ data, prefs }: { data: Draft; prefs?: Preferences }) {
   const { issues, limit } = decision(data, prefs);
   const { revenue, cost, profit, cap, hammer } = estimate(data);
   const ratio = (base: number | null) =>
-    profit === null || !base ? '—' : ((100 * profit) / base).toFixed(1) + ' %';
+    profit === null || !base ? '—' : percentage((100 * profit) / base);
   const unsafe =
     cap !== null && (cap <= 0 || (hammer !== null && hammer > cap));
   return (
