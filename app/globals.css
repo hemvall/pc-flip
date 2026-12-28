@@ -336,3 +336,42 @@ input[type="search"] {
 @media (prefers-reduced-motion: reduce) {
   .market-disclosure > summary > svg:last-child, .market-offer { transition: none; }
 }
+
+/* Quiet surfaces and silver controls */
+:root:not([data-theme="light"]) {
+ --bg:#101113; --rail:#151619; --panel:#1b1d21; --field:#131519;
+ --text:#f4f5f7; --muted:#afb5bf; --line:#34373d;
+ --accent:#bccff0; --accent-ink:#17202e; --accent-wash:#29303b;
+}
+:root[data-theme="light"] {
+ --bg:#f4f5f7; --rail:#eceef1; --panel:white; --field:#fafbfc;
+ --text:#202329; --muted:#555e6d; --line:#d7dae0; --accent:#305691; --accent-wash:#dee7f5;
+}
+.shell .brand-mark, .button.primary, .button.primary:hover {
+ background:linear-gradient(#fafbfd,#c2c8d1); color:#181d25;
+ box-shadow:inset 0 0 0 1px #747e8a66,0 2px 4px #0001;
+}
+:root:not([data-theme="light"]) .main-shell:has(.dashboard-view){background:var(--bg)}
+:root:not([data-theme="light"]) .dashboard-view :is(.stat,.panel){background:var(--panel);box-shadow:inset 0 1px #ffffff09}
+:root:not([data-theme="light"]) .dashboard-view :is(.stat,.performance-panel)::before{opacity:.18}
+.auctions,.lot-form,.lot-grid,.lot-form fieldset,.auctions section {display:grid;gap:14px;min-width:0}
+.auctions {grid-template-columns:minmax(0,1fr);max-width:1060px;margin:auto}
+.auctions a,.bid h2 {color:var(--accent)}
+.bid h2 {font-size:30px;font-variant-numeric:tabular-nums}
+.lot-form{grid-template-columns:minmax(0,1.5fr) minmax(295px,1fr);align-items:start}
+.lot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:10px}
+.lot-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-block:10px}
+.lot-actions select{width:auto}
+.lot-row{display:grid;flex:1;text-align:left;overflow-wrap:anywhere;min-width:160px;gap:4px;color:var(--accent)}
+.lot-form summary{font-weight:600;padding:10px 0;border-top:1px solid var(--line)}
+.lot-form>div {position:sticky;top:80px}
+@media(max-width:850px){
+.lot-form{grid-template-columns:minmax(0,1fr)}
+.lot-form>div{position:static}
+.auctions .panel{padding:13px}
+.auctions :is(input,textarea,select){font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+.lot-form,.auctions article {animation:lot-entry .2s ease-out}
+@keyframes lot-entry{from{opacity:0;transform:translateY(4px)}}
+}

@@ -1,3 +1,4 @@
+import { AuctionRadar } from './auction-radar';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronDown, Plus, Settings2 } from 'lucide-react';
 import { connectedFor, type Watch } from '@/lib/watch';
@@ -45,6 +46,7 @@ export function Watchboard({ workspace, email }: { workspace: Workspace; email: 
     .sort((a, b) => b.drop - a.drop || (b.result.score ?? 0) - (a.result.score ?? 0)).slice(0, 5);
   return <>
     <Heading title="Bons plans" description="Promotions et pièces à surveiller." />
+    <AuctionRadar workspace={workspace} />
     {reminders > 0 && <Panel title={reminders + ' relance(s) à faire'}><Link className="text-link" href="/negociations?statut=relance">Voir les relances <ArrowUpRight size={14} /></Link></Panel>}
     {useful.length > 0 && <Panel title="À examiner">{useful.map(({ item, drop, result }) => <div className="mini-row" key={item.id}>
       <Link className="text-link" href={'/opportunites/' + item.id}>{item.title} <ArrowUpRight size={14} /></Link>

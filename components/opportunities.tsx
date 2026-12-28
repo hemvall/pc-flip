@@ -1,3 +1,4 @@
+import { AuctionRadar } from './auction-radar';
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight, Bookmark, ChevronDown, ExternalLink, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { aiEnabled } from '@/lib/ai';
@@ -76,6 +77,7 @@ export function Opportunities({ workspace, query }: { workspace: Workspace; quer
       (b.listing.published || b.listing.seenAt || '').localeCompare(a.listing.published || a.listing.seenAt || ''));
   return <>
     <Heading title="Opportunités" description=""><Button asChild variant="outline"><Link href="/bons-plans">Ouvrir la veille <ArrowUpRight size={14} /></Link></Button></Heading>
+    {!!workspace.auctions?.length && <AuctionRadar workspace={workspace} />}
     {filter('import') === '1' && <ImportCards workspace={workspace} searchId={searchId} />}
     <section className="market-section opportunities-feed">
       <form className="market-filters" action="/opportunites">

@@ -1,0 +1,501 @@
+.hardware {
+  display: block;
+  max-width: 100%;
+  width: 110px;
+  color: var(--tint, #80dace);
+  filter: drop-shadow(0 8px 7px #060f2326);
+  pointer-events: none;
+}
+.cockpit {
+  display: grid;
+  gap: 18px;
+}
+.cockpit header,
+.device span,
+.capital,
+.auction-heading,
+.more-routes header,
+.next-step,
+.capital a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cockpit header {
+  flex-wrap: wrap;
+}
+.next-step,
+.capital a {
+  font-weight: 600;
+  color: var(--accent);
+  font-size: 13px;
+  min-height: 44px;
+}
+.next-step {
+  background: var(--accent-wash);
+  padding: 0 14px;
+  border-radius: 14px;
+}
+.device-grid,
+.load-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.gpu {
+  --tint: #65dfce;
+}
+.tower {
+  --tint: #ac9afd;
+}
+.monitor {
+  --tint: #7cbbff;
+}
+.auction,
+.auction-heading {
+  --tint: #ffc37c;
+}
+.sales {
+  --tint: #88de98;
+}
+.device,
+.capital,
+.auction-heading,
+.route-visual + .heading {
+  background:
+    radial-gradient(
+      ellipse at 78% 35%,
+      color-mix(in srgb, var(--tint, #91bfff) 14%, transparent),
+      transparent 70%
+    ),
+    var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: inset 0 1px #ffffff0f;
+}
+.device {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  padding: clamp(10px, 1.3vw, 21px);
+  min-width: 0;
+  container-type: inline-size;
+}
+.device span {
+  font-size: clamp(12px, 10cqw, 15px);
+  font-weight: 600;
+}
+.device span svg {
+  color: var(--muted);
+  flex: none;
+}
+.device .hardware {
+  width: 100%;
+  max-height: 155px;
+  align-self: center;
+  margin: 10px auto;
+}
+.device strong {
+  font-size: clamp(16px, 15cqw, 30px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+}
+.device small {
+  font-size: 12px;
+}
+.capital {
+  justify-content: flex-start;
+  padding: 4px 18px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.capital .hardware {
+  width: 64px;
+}
+.capital a {
+  margin-left: auto;
+}
+.auction-heading {
+  padding: 0 22px;
+  min-height: 98px;
+}
+.auction-heading .hardware {
+  width: 132px;
+}
+.auction-heading small {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+.auctions {
+  width: 100%;
+  margin: 0 auto;
+}
+.auctions article .hardware {
+  width: 68px;
+  --tint: #ffc37c;
+}
+.auctions .lot-actions {
+  margin: 0;
+}
+.auctions .lot-actions:not(article) {
+  margin-block: 10px;
+}
+.auctions .lot-row {
+  min-height: 44px;
+}
+.auctions .bid {
+  background: linear-gradient(125deg, var(--accent-wash), var(--panel) 80%);
+}
+.auctions .bid h2 {
+  font-size: 34px;
+  letter-spacing: -0.05em;
+}
+.auctions .lot-form summary {
+  min-height: 46px;
+}
+.auctions .lot-form > div {
+  top: 20px;
+}
+.content:has(> .route-visual) {
+  position: relative;
+}
+.route-visual {
+  position: absolute;
+  pointer-events: none;
+  inset: clamp(20px, 3.5vw, 46px) auto auto clamp(20px, 3.5vw, 46px);
+  width: 128px;
+  display: grid;
+  place-items: center;
+  height: 96px;
+}
+.route-visual + .heading {
+  padding: 14px 20px 14px 132px;
+  min-height: 96px;
+  align-items: center;
+}
+.route-visual + .heading h1,
+.auction-heading h1 {
+  font-size: clamp(24px, 3vw, 35px);
+}
+.route-visual + .heading p {
+  margin-top: 2px;
+}
+.route-marker {
+  position: absolute;
+  inset: 0;
+  background: var(--accent-wash);
+  border-radius: 12px;
+  z-index: -1;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.shell .sidebar nav a {
+  isolation: isolate;
+  min-height: 44px;
+}
+.shell .sidebar nav a[aria-current] {
+  background: transparent;
+}
+.sidebar {
+  overflow-y: auto;
+}
+.dock,
+.more-routes:not([open]) {
+  display: none;
+}
+.more-routes {
+  margin: auto auto max(14px, env(safe-area-inset-bottom));
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  width: min(94vw, 420px);
+  padding: 14px;
+}
+.more-routes::backdrop {
+  background: #04091399;
+  backdrop-filter: blur(6px);
+}
+.more-routes a,
+.more-routes button {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 48px;
+  padding: 0 12px;
+}
+.more-routes a[aria-current] {
+  color: var(--accent);
+  background: var(--accent-wash);
+  border-radius: 12px;
+}
+.load-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+.load-grid i {
+  background: linear-gradient(
+    110deg,
+    var(--panel) 30%,
+    var(--line),
+    var(--panel) 70%
+  );
+  background-size: 300% 100%;
+  height: 150px;
+  border-radius: 18px;
+}
+@media (max-width: 1120px) {
+  .device-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .device {
+    grid-column: span 2;
+  }
+  .device:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .device .hardware {
+    max-height: 104px;
+  }
+}
+@media (max-width: 730px) {
+  html {
+    scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+  .shell {
+    display: flex;
+    flex-direction: column;
+  }
+  .main-shell {
+    flex: 1;
+    min-width: 0;
+  }
+  .shell .sidebar {
+    display: none;
+  }
+  .shell .topbar {
+    padding: 6px 15px;
+    min-height: 60px;
+    background: var(--rail);
+  }
+  .topbar > span {
+    display: none;
+  }
+  .topbar:before {
+    content: 'PC Flip';
+    font-size: 20px;
+    letter-spacing: -0.05em;
+    font-weight: 760;
+  }
+  .top-actions {
+    gap: 6px;
+  }
+  .top-actions .button {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+  .shell .content {
+    padding: 16px 14px 22px;
+    gap: 14px;
+  }
+  .shell
+    :is(.button, .icon-btn, summary, input:not([type='checkbox']), select) {
+    min-height: 44px;
+  }
+  .shell .icon-btn {
+    min-width: 44px;
+  }
+  .shell :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  .dock {
+    display: grid;
+    position: sticky;
+    order: 1;
+    z-index: 30;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--rail) 94%, transparent);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--line);
+  }
+  .dock > a,
+  .dock > button {
+    display: grid;
+    place-items: center;
+    gap: 4px;
+    position: relative;
+    isolation: isolate;
+    padding: 6px 0;
+    font-size: 11px;
+    font-weight: 550;
+    color: var(--muted);
+    min-height: 52px;
+  }
+  .dock :is([aria-current], button:has(i)) {
+    color: var(--accent);
+  }
+  .cockpit,
+  .device-grid {
+    gap: 10px;
+  }
+  .cockpit header h1 {
+    font-size: 25px;
+  }
+  .cockpit header {
+    gap: 8px;
+  }
+  .next-step {
+    font-size: 12px;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .next-step svg:last-child {
+    margin-left: auto;
+  }
+  .device-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .device,
+  .device:nth-child(-n + 2) {
+    grid-column: span 1;
+    padding: 11px 13px;
+    border-radius: 16px;
+  }
+  .device .hardware {
+    height: 78px;
+    margin: 3px auto;
+  }
+  .device strong {
+    font-size: 20px;
+  }
+  .device:last-child {
+    grid-column: span 2;
+    grid-template-columns: 1fr 104px;
+    grid-template-rows: auto auto auto;
+  }
+  .device:last-child .hardware {
+    grid-column: 2;
+    grid-row: 1/4;
+    height: 66px;
+  }
+  .device:last-child span {
+    justify-content: start;
+  }
+  .capital {
+    padding: 4px 10px;
+    gap: 6px;
+    font-size: 12px;
+    border-radius: 14px;
+  }
+  .capital .hardware {
+    width: 35px;
+  }
+  .auction-heading {
+    padding: 0 14px;
+    min-height: 76px;
+  }
+  .auction-heading .hardware {
+    width: 86px;
+  }
+  .route-visual {
+    top: 16px;
+    left: 14px;
+    width: 86px;
+    height: 78px;
+  }
+  .route-visual .hardware {
+    width: 74px;
+  }
+  .route-visual + .heading {
+    min-height: 78px;
+    padding: 12px 12px 12px 86px;
+    gap: 6px;
+  }
+  .route-visual + .heading p {
+    font-size: 12px;
+  }
+  .auctions .lot-grid {
+    margin: 0;
+  }
+  .auctions .lot-form {
+    gap: 10px;
+  }
+  .auctions .lot-form > div {
+    position: static;
+  }
+  .auctions .lot-form fieldset {
+    gap: 10px;
+  }
+  .auctions .lot-form label {
+    font-size: 12px;
+  }
+  .auctions .lot-actions select {
+    flex: 1;
+    min-width: 100px;
+  }
+  .auctions .lot-actions strong {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .load-grid i {
+    animation: shimmer 1.2s linear infinite;
+  }
+  @keyframes shimmer {
+    to {
+      background-position: 150% 0;
+    }
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0.4;
+      transform: translateY(8px);
+    }
+  }
+  .more-routes[open],
+  details[open] > :not(summary),
+  .device {
+    animation: arrive 0.19s ease-out;
+  }
+  .device,
+  .device .hardware,
+  .next-step,
+  .dock a,
+  .mini-row {
+    transition:
+      transform 0.18s ease,
+      border-color 0.18s ease,
+      background-color 0.18s ease;
+  }
+  .device:active,
+  .dock a:active,
+  .next-step:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) {
+    .device:hover {
+      transform: translateY(-3px);
+      border-color: var(--tint);
+    }
+    .device:hover .hardware {
+      transform: scale(1.05) rotate(-2deg);
+    }
+    .next-step:hover,
+    .mini-row:hover {
+      background: var(--field);
+    }
+  }
+}
+.feed-box,.signal,.bands {display:grid;gap:12px}
+.feed-box h2{display:flex;align-items:center;gap:9px}
+.feed-box summary{min-height:44px;padding:10px 0}
+.signal{grid-template-columns:1.2fr 1fr 1fr;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--field);overflow-wrap:anywhere}
+.signal:hover{border-color:var(--accent)}
+.signal small,.signal strong{display:block}
+.signal strong{color:var(--accent)}
+.references{grid-column:1/-1}
+.bands{padding:12px;border-radius:12px;background:var(--field);gap:5px}
+@media(max-width:730px){.signal{grid-template-columns:1fr 1fr;font-size:13px}.signal div:first-child{grid-column:1/-1}.feed-box .lot-grid{grid-template-columns:1fr}}

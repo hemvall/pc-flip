@@ -1,3 +1,6 @@
+import {settings,gmailHeaders} from './mail-access'
+export {gmailConfigured} from './mail-access'
+import {pollAlerts} from './auction-mail'
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { database } from './db';
@@ -37,15 +40,6 @@ export function extractMimeText(payload: Mime, depth = 0): string {
   return (payload.parts ?? []).slice(0, 12).map(part => extractMimeText(part, depth + 1)).join('\n');
 }
 
-function settings() {
-  const { GMAIL_MARKETPLACE_OWNER: owner, GMAIL_ALERT_LABEL_ID: label, GMAIL_CLIENT_ID: id, GMAIL_CLIENT_SECRET: secret, GMAIL_REFRESH_TOKEN: refresh } = process.env;
-  return owner && label && /^Label_\d+$/.test(label) && id && secret && refresh ? { owner: owner.toLowerCase(), label, id, secret, refresh } : null;
-}
-
-export function gmailConfigured(email: string) {
-  return settings()?.owner === email.toLowerCase();
-}
-
 export async function syncMailbox(userId: string, email: string) {
   const config = settings();
   if (!config || config.owner !== email.toLowerCase()) return 0;
@@ -63,13 +57,7 @@ export async function syncMailbox(userId: string, email: string) {
   if (!claimed) return 0;
   let imported = 0;
   try {
-    const response = await fetchProvider('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      body: new URLSearchParams({ grant_type: 'refresh_token', client_id: config.id, client_secret: config.secret, refresh_token: config.refresh }),
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    });
-    const auth = z.object({ access_token: z.string().min(1) }).parse(await response.json());
-    const headers = { authorization: 'Bearer ' + auth.access_token };
+    const headers = await gmailHeaders(config);
     const root = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
     const query = new URLSearchParams({ labelIds: config.label, q: 'newer_than:14d -in:trash -in:spam', maxResults: '20' });
     const list = await fetchProvider(root + '?' + query, { headers });
@@ -110,5 +98,7 @@ export async function syncConfiguredMailbox() {
   const configured = settings();
   if (!configured) return 0;
   const [user] = await database().select({ id: users.id, email: users.email }).from(users).where(eq(users.email, configured.owner));
-  return user ? syncMailbox(user.id, user.email) : 0;
+  if (!user) return 0;
+  const [market, auctions] = await Promise.all([syncMailbox(user.id,user.email),pollAlerts(user)]);
+  return market + auctions.added;
 }

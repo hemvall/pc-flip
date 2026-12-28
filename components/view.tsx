@@ -1,3 +1,5 @@
+import { Cockpit } from './cockpit';
+import { Hardware } from './hardware';
 import type { ReactNode } from 'react';
 import { Activity, Boxes, ChartNoAxesCombined, CircleDollarSign, Search, Wallet } from 'lucide-react';
 import Link from 'next/link';
@@ -15,7 +17,7 @@ export function Panel({ title, children, description, className }: { title: stri
 }
 
 export function Empty({ title, text, href, label }: { title: string; text: string; href?: string; label?: string }) {
-  return <div className="empty"><div className="empty-icon"><Boxes size={22} /></div><h3>{title}</h3><p>{text}</p>{href && <Button asChild variant="outline"><Link href={href}>{label}</Link></Button>}</div>;
+  return <div className="empty"><Hardware kind="tools" /><h3>{title}</h3><p>{text}</p>{href && <Button asChild variant="outline"><Link href={href}>{label}</Link></Button>}</div>;
 }
 
 export function Field({ name, label, value, type = 'text', required, autoFocus, placeholder }: { name: string; label: string; value?: string | number; type?: string; required?: boolean; autoFocus?: boolean; placeholder?: string }) {
@@ -38,7 +40,7 @@ export function Overview({ workspace, analytics = false }: { workspace: Workspac
   });
   const scale = Math.max(100, ...months.map(m => Math.abs(m.value)));
   return <>
-    <Heading title={analytics ? 'Analyses' : 'Vue d’ensemble'} description={analytics ? 'Mesurez vos ventes, vos marges et la rotation de votre stock.' : 'Suivez vos achats, vos montages et vos ventes au même endroit.'}>{!analytics && <Button asChild><Link href="/bons-plans">Voir les bons plans</Link></Button>}</Heading>
+    {!analytics ? <Cockpit workspace={workspace} metrics={metrics} /> : <> <Heading title="Analyses" description="Ventes, marges et rotation du stock." />
     <div className="stats">
       {[
         { label: 'Capital immobilisé', value: euro(metrics.capital), description: 'Achats et frais des PC en cours', icon: Wallet },
@@ -48,6 +50,7 @@ export function Overview({ workspace, analytics = false }: { workspace: Workspac
       ].map(({ label, value, description, icon: Icon }) =>
         <article className="stat" key={label}><span><Icon size={16} />{label}</span><strong>{value}</strong><small>{description}</small></article>)}
     </div>
+    </>}
     <div className="dashboard-grid">
       <Panel title="Résultat mensuel" description="Bénéfice réalisé · 6 derniers mois" className="performance-panel">
         <p className="performance-total">{euro(months.reduce((sum, item) => sum + item.value, 0))}</p>
