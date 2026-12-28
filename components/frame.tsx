@@ -2,7 +2,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link, { useLinkStatus } from 'next/link';
-import { Activity, Boxes, ChartNoAxesCombined, Cpu, LayoutGrid, LogOut, MessageSquare, Moon, Plus, Search, Settings, Sun } from 'lucide-react';
+import { Gavel, Activity, Boxes, ChartNoAxesCombined, Cpu, LayoutGrid, LogOut, MessageSquare, Moon, Plus, Search, Settings, Sun } from 'lucide-react';
 
 import { logout } from '@/app/actions';
 import { Button } from './ui/button';
@@ -10,6 +10,7 @@ import { Button } from './ui/button';
 const nav = [
   { href: '/', name: 'Vue d’ensemble', icon: LayoutGrid },
   { href: '/bons-plans', name: 'Bons plans', icon: Activity },
+  { href: '/encheres', name: 'Enchères', icon: Gavel },
   { href: '/opportunites', name: 'Opportunités', icon: Search },
   { href: '/negociations', name: 'Négociations', icon: MessageSquare },
   { href: '/inventaire', name: 'Inventaire', icon: Boxes },

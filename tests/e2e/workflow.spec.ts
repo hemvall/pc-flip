@@ -181,3 +181,38 @@ test('start each PC empty and save its workshop independently', async ({ page })
   await expect(page.locator('.builder-canvas canvas')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('atelier-pc.png'), fullPage: true });
 });
+
+test('review an alert, reload and confirm stock separately', async ({ page }, info) => {
+  await signup(page, 'lot-' + Date.now() + '@example.test');
+  await page.getByRole('link', { name: 'Enchères' }).click();
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await field('Lien ou alerte').fill('https://www.interencheres.com/test/lot-123.html?utm=abc');
+  await page.getByText('Vérifier ·', { exact: false }).click();
+  await field('Nom personnel').fill('Lot synthétique');
+  await field('Article 1').fill('Machine test');
+  await field('Revente prudente (€)').fill('100');
+  await field('Référence et date').fill('Hypothèse de test');
+  await page.getByText('Frais et logistique').click();
+  await page.getByText('Judiciaire ·', { exact: false }).click();
+  for (const label of ['Transport', 'Remise en état', 'Commission revente', 'Imprévus']) {
+    await field(label + ' (€)').fill('0');
+  }
+  await page.getByRole('combobox', { name: 'Suivi' }).selectOption('won');
+  await field('Marteau réel (€)').fill('50');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await info.attach('Desktop', { body: await page.screenshot({ fullPage: true, path: info.outputPath('auction-' + page.viewportSize()?.width + '.png') }), contentType: 'image/png' });
+  await page.getByText('Enregistrer', { exact: true }).click();
+  await expect(page.getByText('Lot synthétique · Gagné')).toBeVisible();
+  await page.reload();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await field('Changer le thème').click();
+  await page.getByText('Lot synthétique · Gagné').click();
+  await expect(page.getByText('Confirmer l’achat')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await info.attach('Mobile', { body: await page.screenshot({ fullPage: true, path: info.outputPath('auction-' + page.viewportSize()?.width + '.png') }), contentType: 'image/png' });
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByText('Confirmer l’achat').click();
+  await expect(page.getByText('Lot synthétique · En stock')).toBeVisible();
+  await page.goto('/inventaire');
+  await expect(page.getByText('Machine test').first()).toBeVisible();
+});
